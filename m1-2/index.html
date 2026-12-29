@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en" data-receipt="UNSTAMPED">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:,">
+<title>Dreamline Overland M1.2</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--muted:#b2c7c9;--gold:#ffce7d;--teal:#73ead0;--edge:#355054}
+body{background:#0a171a;color:#f2f7f5;margin:0;font:17px/1.45 system-ui,sans-serif}
+main{margin:auto;max-width:1160px;padding:clamp(16px,3.8vw,46px)}
+header{display:flex;align-items:center;justify-content:space-between;padding-bottom:16px;border-bottom:1px solid var(--edge);gap:15px}
+small,.kicker,header{font-size:13px;font-weight:700;letter-spacing:1.8px;text-transform:uppercase;color:var(--muted)}
+.brand{display:flex;align-items:center;gap:12px;color:var(--teal)}
+svg{width:40px}
+h1{font-size:clamp(28px,4vw,48px);line-height:1.1;letter-spacing:-.04em;margin:25px 0 12px}
+p{margin:8px 0;color:var(--muted);max-width:72ch}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:23px 0 18px}
+article{padding:clamp(14px,2vw,23px);border:1px solid var(--edge);border-radius:14px;background:#112428}
+strong{display:block;font-size:clamp(23px,3.4vw,35px);line-height:1.2;letter-spacing:-.03em;margin:13px 0 10px;overflow-wrap:anywhere}
+article p{font-size:16px;overflow-wrap:anywhere}
+.good{color:var(--teal)}.warn{color:var(--gold)}
+button,a{appearance:none;display:inline-flex;justify-content:center;align-items:center;border-radius:9px;border:1px solid var(--edge);background:#173236;color:#eefbf8;min-height:55px;padding:11px 18px;text-decoration:none;font:inherit;font-weight:700;cursor:pointer}
+.primary{background:var(--teal);color:#082322}
+button:disabled{opacity:.55;cursor:wait}
+.details{border:1px solid var(--edge);border-radius:13px;padding:14px 18px;display:flex;gap:14px 28px;align-items:center;flex-wrap:wrap}
+.details p{margin:2px 0 0;color:#eaf4f2;font-variant-numeric:tabular-nums}
+.details button{margin-left:auto}
+.details .warn{color:var(--gold)}
+.actions{display:flex;gap:11px;flex-wrap:wrap;margin:15px 0}
+footer{border-top:1px solid var(--edge);margin-top:26px;padding-top:12px;color:var(--muted);font-size:14px}
+[hidden]{display:none!important}
+@media(max-width:635px){.grid{grid-template-columns:1fr;gap:10px}strong{margin:3px 0}article p{margin-bottom:0}header{font-size:11px;letter-spacing:1px}}
+main{padding:clamp(14px,2.7vw,34px)}body{font-variant-numeric:tabular-nums}h1{margin-top:18px;font-size:clamp(25px,3vw,36px)}.grid{margin:16px 0}article{padding:clamp(12px,1.5vw,19px)}.details{display:grid;grid-template-columns:repeat(auto-fit,minmax(174px,1fr));gap:14px}.details p{overflow-wrap:anywhere}.kicker{font-size:12px;letter-spacing:1.2px}footer{margin-top:16px}.actions{align-items:center}label{display:flex;align-items:center;gap:8px;font-size:16px}input{accent-color:var(--teal);width:22px;height:22px}#page{color:var(--teal)}#notice{font-size:15px}#run{color:var(--gold)}.actions p{margin:0}#intro{max-width:86ch}p{line-height:1.36}#message{min-height:24px}
+</style>
+<main>
+<header><div class="brand"><svg viewBox="0 0 48 30" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="3"><path d="M2 26 17 7l8 10L35 4l11 22H2Z M17 26l8-9 8 9"/></svg>Dreamline Overland</div><span>M1.2 &nbsp; / &nbsp; Position test</span></header>
+<h1 id="title">Check the position clock</h1>
+<p id="intro">Prepare this test while connected. It checks whether the coordinates change when the clock looks wrong. Your original trip stays separate.</p>
+<div id="setup" class="actions">
+<button class="primary" id="prepare">Prepare test</button>
+<a hidden class="primary" id="open" href="./field.html">Open position test</a>
+<p id="message" class="warn" role="status"></p>
+</div>
+<section id="panel" hidden>
+<div class="grid">
+<article><div class="kicker">01 &nbsp; Last update</div><strong id="arrival">Waiting</strong><p id="arrInfo"></p></article>
+<article><div class="kicker">02 &nbsp; Farthest from start</div><strong id="far">Waiting</strong><p id="motion"></p></article>
+<article><div class="kicker">03 &nbsp; Clock rate</div><strong id="rate">Waiting</strong><p id="age"></p></article>
+</div>
+<section class="details">
+<div><div class="kicker">Updates received</div><p id="total"></p></div>
+<div><div class="kicker">Coordinate changes</div><p id="changes"></p></div>
+<div><div class="kicker">Time advances / missing</div><p id="advances"></p></div>
+<div><div class="kicker">Repeats / reversals</div><p id="repeats"></p></div>
+<div><div class="kicker">Raw position time</div><p id="raw"></p></div>
+<div><div class="kicker">Browser time in ms</div><p id="wall"></p></div>
+<div><div class="kicker">Reported accuracy</div><p id="accuracy"></p></div>
+<div><div class="kicker">Last step / frozen</div><p id="step"></p></div>
+<div><div class="kicker">Speed / heading</div><p id="motionNow"></p></div>
+<div><div class="kicker">Clock candidate</div><p id="candidate"></p></div>
+<div><div class="kicker">Local page code</div><p id="page"></p></div>
+</section>
+<div class="actions">
+<button class="primary" id="toggle">Start test</button>
+<button id="erase" hidden>Clear summary</button>
+<label><input type="checkbox" id="save">Keep a local summary for Park</label>
+</div>
+<p class="warn" id="notice" role="status"></p>
+</section>
+<footer>Use controls only while parked. A passenger can observe during travel. This diagnostic never displays, saves or sends coordinates. A recent update can contain an old position. Keep using Gaia for navigation.</footer>
+</main>
+<script>
+"use strict";
+const el=id=>document.getElementById(id);
+const put=(id,v,kind="")=>{el(id).textContent=String(v);el(id).className=kind};
+const receipt=document.documentElement.dataset.receipt;
+const field=location.pathname.endsWith("/field.html");
+const root=new URL("./",location.href).href;
+const key="dreamline:position:1.2:"+root;
+const local=field && /^[A-F0-9]{8}$/.test(receipt);
+function setup(){
+  if(field && !local){
+    el("setup").hidden=true;
+    put("title","Missing local page code");
+    put("intro","Record the result. Verify the hosting path and service worker before trying again.");
+    return;
+  }
+  if(!local){
+    el("prepare").onclick=async()=>{
+      el("prepare").disabled=true;
+      put("message","Preparing this browser…");
+      let timeout;
+      try{
+        if(!isSecureContext||!navigator.serviceWorker||!window.caches)throw Error("Secure browser storage is required.");
+        const ready=async()=>{
+          const reg=await navigator.serviceWorker.register("./sw.js",{scope:"./"});
+          if(reg.scope!==root)throw Error("Wrong worker scope.");
+          const active=await navigator.serviceWorker.ready;
+          if(active.scope!==root||!active.active)throw Error("Worker unavailable.");
+        };
+        await Promise.race([ready(),new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error("Setup timed out.")),20000)})]);
+        el("prepare").hidden=true;
+        el("open").hidden=false;
+        put("message","Bookmark the next page in this browser.","good");
+      }catch(e){put("message",String(e),"warn")}
+      finally{clearTimeout(timeout);el("prepare").disabled=false}
+    };
+    return;
+  }
+  el("setup").hidden=true;
+  el("panel").hidden=false;
+  put("page",receipt);
+  restore();
+}
+function distance(a,b){
+  const rad=Math.PI/180;
+  const h=Math.sin((b[0]-a[0])*rad/2)**2+Math.cos(a[0]*rad)*Math.cos(b[0]*rad)*Math.sin((b[1]-a[1])*rad/2)**2;
+  return 12742000*Math.asin(Math.sqrt(Math.min(1,h)));
+}
+const metres=m=>m===null?"Unknown":m>=1609.344?(m/1609.344).toFixed(2)+" mi":Math.round(m)+" m";
+const blank=()=>({count:0,valid:0,changes:0,up:0,repeat:0,back:0,missing:0,far:null,now:null,accuracy:null,
+  rate:null,seconds:0,longestGap:0,step:null,frozen:0,speed:null,heading:null,candidate:0,candAge:null});
+const candidateName=id=>({1:"Unix milliseconds",2:"Unix seconds",3:"Unix microseconds",4:"Microseconds since local midnight"}[id]||"Unrecognized");
+function midnightMs(wall){
+  const d=new Date(wall);
+  return wall-new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime();
+}
+function classify(t,wall){
+  if(!Number.isFinite(t)||!Number.isFinite(wall))return {id:0,ageMs:null};
+  const day=86400000;
+  if(Math.abs(wall-t)<=day)return {id:1,ageMs:wall-t};
+  if(Math.abs(wall-t*1000)<=day)return {id:2,ageMs:wall-t*1000};
+  if(Math.abs(wall-t/1000)<=day)return {id:3,ageMs:wall-t/1000};
+  const mid=midnightMs(wall), asMs=t/1000;
+  if(t>0&&asMs<day+3600000&&Math.abs(mid-asMs)<=day)return {id:4,ageMs:mid-asMs};
+  return {id:0,ageMs:null};
+}
+let stats=blank(), active=false, watch=null, session=0, first=null, prev=null, last=null, raw=null, anchor=null;
+let error="", writing=false, began=0, lastWrite=-Infinity, writeError=false;
+function clearLocation(){
+  first=prev=last=raw=anchor=null;
+}
+function summary(){
+  // Only fixed numeric aggregates, no coordinate pairs, absolute times or path.
+  const o={};
+  for(const key of Object.keys(blank()))o[key]=Number.isFinite(stats[key])?stats[key]:null;
+  return o;
+}
+function persist(force=false){
+  if(!writing||!stats.valid||writeError||(!force&&performance.now()-lastWrite<2000))return;
+  try{
+    localStorage.setItem(key,JSON.stringify(summary()));
+    lastWrite=performance.now();
+    el("erase").hidden=active;
+  }catch{writeError=true;put("notice","Summary could not be saved. Read this screen while parked.","warn")}
+}
+function restore(){
+  let found=false;
+  try{
+    const obj=JSON.parse(localStorage.getItem(key));
+    if(obj && obj.valid>0 && Object.entries(blank()).every(([k,v])=>Number.isFinite(obj[k])||(v===null && obj[k]===null))){
+      stats=obj;found=true;
+    }
+  }catch{}
+  el("erase").hidden=!found;
+  showStopped(found?"Saved summary":"Ready to test");
+}
+function counters(){
+  put("total",stats.count+" in "+Math.round(stats.seconds)+" s");
+  put("changes",stats.changes+" in "+stats.valid+" readings");
+  put("advances",stats.up+"  /  "+stats.missing);
+  put("repeats",stats.repeat+"  /  "+stats.back);
+  put("far",stats.valid?metres(stats.far):"No data");
+  put("motion",stats.valid?"Last distance from start was "+metres(stats.now)+".":"Waiting for coordinates.");
+  put("accuracy",metres(stats.accuracy));
+  put("step",stats.valid?(metres(stats.step)+" last step, "+stats.frozen+" frozen"):"No data");
+  put("motionNow",(Number.isFinite(stats.speed)?stats.speed.toFixed(1)+" m/s":"Speed unknown")+" / "+(Number.isFinite(stats.heading)?Math.round(stats.heading)+"°":"heading unknown"));
+  put("candidate",stats.valid?candidateName(stats.candidate)+(Number.isFinite(stats.candAge)?" · candidate age "+(stats.candAge/1000).toFixed(1)+" s":""):"No data",stats.candidate===1?"":"warn");
+  put("rate",stats.rate===null?"No estimate":stats.rate.toFixed(2)+"×",stats.rate!==null&&Math.abs(stats.rate-1)>.1?"warn":"");
+}
+function showStopped(label){
+  put("title",label);
+  put("intro",stats.count?"These are past measurements. Starting again resets the counters.":"Bookmark this page. Start while parked and compare the distance on a familiar drive.");
+  counters();
+  put("arrival","Off");
+  put("arrInfo",stats.count?"Longest gap between updates was "+stats.longestGap.toFixed(1)+" s.":"Start to request location.");
+  put("age",stats.count?"Measured during the run. Fix age is unknown.":"A standard clock runs at 1×.");
+  put("raw","Off");put("wall","Off");
+  put("notice",writeError?"Summary storage unavailable.":stats.count?"Check changes against a known distance. A jump or drift can also affect the result.":"Saving is optional. A new saved run replaces the previous summary.");
+}
+function receive(p){
+  const mono=performance.now(), wall=Date.now(), t=p.timestamp, c=p.coords;
+  stats.count++;
+  stats.seconds=(mono-began)/1000;
+  if(last)stats.longestGap=Math.max(stats.longestGap,(mono-last.mono)/1000);
+  const valid=!!c && Number.isFinite(c.latitude)&&Number.isFinite(c.longitude)&&Math.abs(c.latitude)<=90&&Math.abs(c.longitude)<=180;
+  if(valid){
+    const pair=[c.latitude,c.longitude];
+    if(!first)first=pair;
+    if(prev&&(prev[0]!==pair[0]||prev[1]!==pair[1])){
+      stats.changes++;
+      stats.step=distance(prev,pair);
+    }else if(prev){
+      stats.frozen++;
+      stats.step=0;
+    }else stats.step=0;
+    prev=pair;stats.valid++;
+    stats.now=distance(first,pair);
+    stats.far=Math.max(stats.far||0,stats.now);
+    stats.accuracy=Number.isFinite(c.accuracy)&&c.accuracy>=0?c.accuracy:null;
+    stats.speed=Number.isFinite(c.speed)&&c.speed>=0?c.speed:null;
+    stats.heading=Number.isFinite(c.heading)&&c.heading>=0&&c.heading<=360?c.heading:null;
+  }
+  let reversed=false;
+  if(Number.isFinite(t)){
+    if(raw!==null){
+      if(t>raw)stats.up++;
+      else if(t===raw)stats.repeat++;
+      else{stats.back++;reversed=true;anchor=null;stats.rate=null}
+    }
+    raw=t;
+    if(!anchor)anchor={t,mono};
+    if(mono-anchor.mono>=5000){
+      const ratio=(t-anchor.t)/(mono-anchor.mono);
+      stats.rate=Number.isFinite(ratio)?ratio:null;
+      // A cached initial reading should not dominate a long run.
+      if(mono-anchor.mono>=10000)anchor={t,mono};
+    }
+  }else{stats.missing++}
+  const guess=classify(t,wall);
+  stats.candidate=guess.id;
+  stats.candAge=guess.ageMs;
+  last={mono,wall,t,valid,reversed};
+  error=valid?"":"Invalid coordinates";
+  persist();
+}
+function paint(){
+  if(!active)return;
+  const mono=performance.now();
+  stats.seconds=(mono-began)/1000;
+  counters();
+  const since=(mono-(last?last.mono:began))/1000;
+  put("raw",Number.isFinite(last?.t)?last.t:"Unknown");
+  put("wall",last?last.wall:"Waiting");
+  put("arrival",error?"Check feed":!last?"Waiting":since.toFixed(1)+" s ago",error||since>15?"warn":"");
+  put("arrInfo",error||(!last?"Waiting for the first update.":since>15?"No update for over 15 s.":"Time since the browser called back."));
+  let label="Fix age unknown.";
+  if(last&&!error&&Number.isFinite(last.t)){
+    const age=Date.now()-last.t;
+    if(last.reversed||age<0||age>86400000||Math.abs((Date.now()-last.wall)-(mono-last.mono))>2000||
+       (stats.rate!==null&&Math.abs(stats.rate-1)>.1))label="Clock mismatch. Fix age unknown.";
+    else if(age>15000||since>15)label="Stale by the reported clock.";
+    else label="Reported age "+(age/1000).toFixed(1)+" s. Check movement.";
+    if(stats.candidate && stats.candidate!==1 && Number.isFinite(stats.candAge)){
+      label+=" Candidate "+candidateName(stats.candidate)+" age "+(stats.candAge/1000).toFixed(1)+" s. Not trusted.";
+    }
+  }
+  put("age",label,"warn");
+}
+function stop(){
+  if(!active)return;
+  active=false;session++;
+  stats.seconds=(performance.now()-began)/1000;
+  persist(true);
+  if(watch!==null)try{navigator.geolocation.clearWatch(watch)}catch{}
+  watch=null;clearLocation();writing=false;
+  el("save").disabled=false;
+  put("toggle","Start new test","primary");
+  try{el("erase").hidden=!localStorage.getItem(key)}catch{}
+  showStopped("Test stopped");
+}
+function start(){
+  if(!local||active||document.hidden)return;
+  if(!navigator.geolocation){put("notice","Location unavailable.","warn");return}
+  const token=++session;
+  stats=blank();clearLocation();active=true;error="";began=performance.now();lastWrite=-Infinity;
+  writing=el("save").checked;writeError=false;
+  el("save").disabled=true;el("erase").hidden=true;
+  put("toggle","Stop test","primary");put("title","Measuring position updates");
+  put("intro","Distance is measured in a straight line from the first reading. It includes readings with unknown age.");
+  put("notice",writing?"Only a numeric summary is saved on this device.":"This run stays in memory until the page closes.","warn");
+  paint();
+  try{
+    watch=navigator.geolocation.watchPosition(p=>{if(active&&token===session)receive(p)},e=>{
+      if(!active||token!==session)return;
+      error=({1:"Permission denied",2:"Position unavailable",3:"Location timed out"})[e.code]||"Location error";
+      paint();
+    },{enableHighAccuracy:true,maximumAge:0,timeout:20000});
+  }catch{stop();put("notice","The browser could not start the test.","warn")}
+}
+el("toggle").onclick=()=>active?stop():start();
+el("erase").onclick=()=>{
+  if(active||!local)return;
+  try{localStorage.removeItem(key);stats=blank();writeError=false;restore()}
+  catch{put("notice","The local summary could not be cleared.","warn")}
+};
+document.addEventListener("visibilitychange",()=>{if(document.hidden)stop()});
+addEventListener("pagehide",stop);
+setInterval(paint,250);
+setup();
+</script>
+</html>
