@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en" data-receipt="UNSTAMPED">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:,">
+<title>Dreamline Overland M1.1</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--muted:#b2c7c9;--gold:#ffce7d;--teal:#73ead0;--edge:#355054}
+body{background:#0a171a;color:#f2f7f5;margin:0;font:17px/1.45 system-ui,sans-serif}
+main{margin:auto;max-width:1160px;padding:clamp(16px,3.8vw,46px)}
+header{display:flex;align-items:center;justify-content:space-between;padding-bottom:16px;border-bottom:1px solid var(--edge);gap:15px}
+small,.kicker,header{font-size:13px;font-weight:700;letter-spacing:1.8px;text-transform:uppercase;color:var(--muted)}
+.brand{display:flex;align-items:center;gap:12px;color:var(--teal)}
+svg{width:40px}
+h1{font-size:clamp(28px,4vw,48px);line-height:1.1;letter-spacing:-.04em;margin:25px 0 12px}
+p{margin:8px 0;color:var(--muted);max-width:72ch}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:23px 0 18px}
+article{padding:clamp(14px,2vw,23px);border:1px solid var(--edge);border-radius:14px;background:#112428}
+strong{display:block;font-size:clamp(23px,3.4vw,35px);line-height:1.2;letter-spacing:-.03em;margin:13px 0 10px;overflow-wrap:anywhere}
+article p{font-size:16px;overflow-wrap:anywhere}
+.good{color:var(--teal)}.warn{color:var(--gold)}
+button,a{appearance:none;display:inline-flex;justify-content:center;align-items:center;border-radius:9px;border:1px solid var(--edge);background:#173236;color:#eefbf8;min-height:55px;padding:11px 18px;text-decoration:none;font:inherit;font-weight:700;cursor:pointer}
+.primary{background:var(--teal);color:#082322}
+button:disabled{opacity:.55;cursor:wait}
+.details{border:1px solid var(--edge);border-radius:13px;padding:14px 18px;display:flex;gap:14px 28px;align-items:center;flex-wrap:wrap}
+.details p{margin:2px 0 0;color:#eaf4f2;font-variant-numeric:tabular-nums}
+.details button{margin-left:auto}
+.details .warn{color:var(--gold)}
+.actions{display:flex;gap:11px;flex-wrap:wrap;margin:15px 0}
+footer{border-top:1px solid var(--edge);margin-top:26px;padding-top:12px;color:var(--muted);font-size:14px}
+[hidden]{display:none!important}
+@media(max-width:635px){.grid{grid-template-columns:1fr;gap:10px}strong{margin:3px 0}article p{margin-bottom:0}header{font-size:11px;letter-spacing:1px}}
+</style>
+<main>
+<header><div class="brand"><svg viewBox="0 0 48 30" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="3"><path d="M2 26 17 7l8 10L35 4l11 22H2Z M17 26l8-9 8 9"/></svg>Dreamline Overland</div><span>M1.1 &nbsp; / &nbsp; Browser test</span></header>
+<h1 id="title">Can this screen work offline?</h1>
+<p id="intro">Prepare a sample trip while connected. This tests the browser with 8 MiB of synthetic data. No maps or personal files are needed.</p>
+<div class="grid">
+<article><div class="kicker">01 &nbsp; Page source</div><strong id="source">Setup</strong><p id="sourceInfo">Open the test page after preparing the sample.</p></article>
+<article><div class="kicker">02 &nbsp; Trip storage</div><strong id="pack">Unchecked</strong><p id="packInfo">Each sample gets a unique trip code.</p></article>
+<article><div class="kicker">03 &nbsp; Position</div><strong id="fix">Off</strong><p id="fixInfo">Enable while parked. This test never saves or sends coordinates.</p></article>
+</div>
+<div class="actions">
+<button class="primary" id="prepare">Prepare sample</button>
+<a hidden class="primary" id="open" href="./field.html">Open field test</a>
+<button hidden id="reload">Reload test page</button>
+<button id="locationButton">Start position test</button>
+</div>
+<p class="warn" id="notice" role="status"></p>
+<section class="details" aria-label="Storage details">
+<div><div class="kicker">Storage policy</div><p id="policy">Checking…</p></div>
+<div><div class="kicker">Estimated site storage</div><p id="estimate">Checking…</p></div>
+<button hidden id="persistButton">Request persistence</button>
+</section>
+<p id="requestInfo" role="status"></p>
+<footer>Diagnostic only. Use controls while parked. A passenger can observe position changes during travel. A fresh page code proves local delivery, even if the vehicle has cellular service.</footer>
+</main>
+<script>
+"use strict";
+const el = id => document.getElementById(id);
+function statusLine(id,label,detail,kind=""){el(id).textContent=label;el(id).className=kind;el(id+"Info").textContent=detail;}
+const receipt = document.documentElement.dataset.receipt;
+const local = /^[0-9A-F]{8}$/.test(receipt);
+const field = location.pathname.endsWith("/field.html");
+const size = 8*1024*1024;
+const dbName = "dreamline-m1:"+new URL("./",location.href).href;
+const hex = b => Array.from(new Uint8Array(b),v=>v.toString(16).padStart(2,"0")).join("").toUpperCase();
+const digest = async b => hex(await crypto.subtle.digest("SHA-256",b));
+function deadline(p,ms=20000){
+  let t;
+  return Promise.race([p,new Promise((_,fail)=>{t=setTimeout(()=>fail(Error("Timed out")),ms);})]).finally(()=>clearTimeout(t));
+}
+// These readings are independent of the trip check. No request on field loads.
+let storageSequence=0;
+function storageAPI(){
+  try{return navigator.storage;}catch{return null;}
+}
+async function storageCall(api,key){
+  try{
+    if(typeof api?.[key]!=="function")return;
+    return await deadline(api[key](),5000);
+  }catch{return;}
+}
+function formatMiB(n){
+  return Number.isFinite(n) && n>=0?(n/1048576).toFixed(1)+" MiB":"unknown";
+}
+async function storageReport(){
+  const token=++storageSequence, api=storageAPI();
+  const [state,estimate]=await Promise.all([storageCall(api,"persisted"),storageCall(api,"estimate")]);
+  if(token!==storageSequence)return;
+  el("policy").textContent=state===true?"Persistent":state===false?"Best effort":"Unknown";
+  el("estimate").textContent=estimate && (Number.isFinite(estimate.usage)||Number.isFinite(estimate.quota))
+    ?formatMiB(estimate.usage)+" used / "+formatMiB(estimate.quota)+" quota":"Unavailable";
+  el("persistButton").hidden=field || state===true || typeof api?.persist!=="function";
+}
+el("persistButton").onclick=async()=>{
+  if(field)return;
+  const btn=el("persistButton");
+  btn.disabled=true;
+  el("requestInfo").textContent="Waiting for the browser. This request applies to the whole site.";
+  try{
+    const granted=await deadline(storageAPI().persist(),30000);
+    el("requestInfo").textContent=granted===true?"Persistence granted. Still verify the trip after sleep.":
+      granted===false?"Persistence declined. Continue with the trip test.":"Persistence response unknown. Continue testing.";
+  }catch{el("requestInfo").textContent="Persistence request unavailable. Continue with the trip test.";}
+  finally{btn.disabled=false;await storageReport();}
+};
+storageReport();
+async function access(value){
+  const db = await new Promise((resolve,reject)=>{
+    const req = indexedDB.open(dbName,1);
+    req.onupgradeneeded=()=>req.result.createObjectStore("sample");
+    req.onsuccess=()=>resolve(req.result);
+    req.onerror=()=>reject(req.error);
+    req.onblocked=()=>reject(Error("Close other copies of this test"));
+  });
+  try{
+    return await new Promise((resolve,reject)=>{
+      const tx=db.transaction("sample",value?"readwrite":"readonly");
+      const os=tx.objectStore("sample");
+      const job=value?os.put(value,"trip"):os.get("trip");
+      tx.oncomplete=()=>resolve(job.result);
+      tx.onabort=()=>reject(tx.error || Error("Storage transaction failed"));
+    });
+  }finally{db.close();}
+}
+async function checkPack(){
+  const v=await deadline(access());
+  if(!v){statusLine("pack","No sample","No trip found for this path and profile.","warn");return false;}
+  if(v.bytes?.byteLength!==size || await digest(v.bytes)!==v.hash) throw Error("Sample verification failed");
+  statusLine("pack",v.hash.slice(0,8),"8 MiB verified. Compare this trip code with the original.","good");
+  return true;
+}
+function packError(e){statusLine("pack","Failed",String(e),"warn");}
+let keepSample=false;
+async function prepare(){
+  el("prepare").disabled=true;
+  el("open").hidden=true;
+  el("notice").textContent="";
+  let page=false,pack=false;
+  try{
+    statusLine("source","Preparing","Checking local page support.");
+    if(!isSecureContext || !navigator.serviceWorker || !window.caches)throw Error("HTTPS, service workers and Cache Storage are required.");
+    const reg=await deadline(navigator.serviceWorker.register("./sw.js",{scope:"./"}));
+    const ready=await deadline(navigator.serviceWorker.ready);
+    if(ready.scope!==reg.scope || !ready.active) throw Error("Incorrect worker scope");
+    statusLine("source","Ready","Open the field test to confirm local delivery.","good");
+    page=true;
+  }catch(e){statusLine("source","Unavailable",String(e),"warn");}
+  try{
+    if(keepSample){
+      pack=await checkPack();
+    }else{
+      statusLine("pack","Preparing","Writing synthetic data to browser storage.");
+      const bytes=new Uint8Array(size);
+      for(let i=0;i<size;i+=65536)crypto.getRandomValues(bytes.subarray(i,i+65536));
+      const hash=await digest(bytes);
+      await deadline(access({bytes,hash}));
+      pack=await checkPack();
+      if(!el("pack").textContent.startsWith(hash.slice(0,8)))throw Error("Write did not persist");
+    }
+    if(pack){
+      keepSample=true;
+      el("prepare").textContent="Retry page setup";
+    }
+  }catch(e){pack=false;packError(e);}
+  await storageReport();
+  el("prepare").disabled=false;
+  el("open").hidden=!page;
+  el("prepare").hidden=page && pack;
+  el("notice").textContent=page?(pack?"Record the trip code and bookmark the next page.":"The page can be tested separately. Trip verification failed."):"Check HTTPS and hosting before ruling out browser support.";
+}
+el("prepare").onclick=prepare;
+el("reload").onclick=()=>location.reload();
+if(field){
+  document.title="Overland M1.1 field test";
+  el("title").textContent=local?"Loaded from this browser":"Local delivery unproven";
+  el("intro").textContent=local?"Bookmark this page. Each new local load gets a different page code. The trip code should stay the same.":"The host may be returning the setup page. Check the site configuration.";
+  el("prepare").hidden=true;
+  el("reload").hidden=false;
+  statusLine("source",local?receipt:"No receipt",local?"Browser storage supplied the page. Internet status is unknown.":"A local response was expected.",local?"good":"warn");
+  checkPack().catch(packError);
+  el("notice").textContent="If the page code is unchanged, reload once while parked. Start the position test again if needed.";
+}else{
+  el("requestInfo").textContent="Persistence is optional and applies to the whole site. Quota is an estimate.";
+  el("prepare").disabled=true;
+  // Existing trip data remains inspectable even if the field bookmark fails.
+  window.baseline=checkPack().then(found=>{
+    if(found){
+      el("open").hidden=false;
+      keepSample=true;
+      el("prepare").textContent="Retry page setup";
+      el("notice").textContent="Existing trip verified. Record the outcome before you retry setup.";
+    }else{
+      statusLine("pack","No sample","Prepare once to create a trip code.");
+    }
+  }).catch(packError).finally(()=>{el("prepare").disabled=false;});
+}
+let watch=null, fix=null, first=null, count=0, previous=0;
+function metres(a,b){
+  const rad=Math.PI/180, h=Math.sin((b.latitude-a.latitude)*rad/2)**2+
+  Math.cos(a.latitude*rad)*Math.cos(b.latitude*rad)*Math.sin((b.longitude-a.longitude)*rad/2)**2;
+  return Math.round(12742000*Math.asin(Math.sqrt(Math.min(1,h))));
+}
+function paint(){
+  if(!fix)return;
+  const age=Math.floor((Date.now()-fix.timestamp)/1000), c=fix.coords;
+  const good=age>=0 && Date.now()-fix.timestamp<=15000;
+  const label=age<0?"Check clock":(good?"Recent":"Stale")+" "+age+"s";
+  statusLine("fix",label,count+" distinct timestamps. ±"+Math.round(c.accuracy)+" m accuracy. "+(first?metres(first,c)+" m from first recent fix.":"Waiting for a recent fix."),good?"good":"warn");
+}
+function stop(){
+  if(watch!==null)navigator.geolocation.clearWatch(watch);
+  watch=fix=first=null;count=previous=0;
+  el("locationButton").textContent="Start position test";
+  statusLine("fix","Off","Position test stopped.");
+}
+el("locationButton").onclick=()=>{
+  if(watch!==null){stop();return;}
+  try{
+    if(!navigator.geolocation)throw Error("Geolocation unavailable");
+    statusLine("fix","Waiting","Waiting for a fresh position.");
+    watch=navigator.geolocation.watchPosition(p=>{
+      if(watch===null||p.timestamp<=previous)return;
+      if(!first && Date.now()-p.timestamp>=0 && Date.now()-p.timestamp<=15000)first=p.coords;
+      previous=p.timestamp;count++;fix=p;paint();
+    },e=>{
+      if(watch===null)return;
+      fix=null;
+      statusLine("fix","No fix",({1:"Permission denied",2:"Position unavailable",3:"Timed out"})[e.code]||"Unknown location error","warn");
+    },{enableHighAccuracy:true,maximumAge:0,timeout:20000});
+    el("locationButton").textContent="Stop position test";
+  }catch(e){statusLine("fix","Unavailable",String(e),"warn");}
+};
+setInterval(paint,1000);
+addEventListener("pagehide",stop);
+</script>
+</html>
