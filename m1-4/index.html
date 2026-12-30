@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en" data-m14="UNSTAMPED">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="maplibre-gl.css">
+<title>Dreamline Overland M1.4</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--muted:#b2c7c9;--gold:#ffce7d;--teal:#73ead0;--red:#ff8f80;--edge:#355054}
+body{background:#0a171a;color:#f2f7f5;margin:0;font:16px/1.35 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{margin:auto;max-width:1160px;padding:clamp(12px,2.2vw,28px)}
+header{display:flex;justify-content:space-between;padding-bottom:10px;border-bottom:1px solid var(--edge)}
+header,h2{font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted)}
+.brand{color:var(--teal)}
+h1{font-size:clamp(22px,2.6vw,30px);line-height:1.1;margin:14px 0 6px}
+h2{margin:0 0 8px;color:var(--teal)}
+p{margin:4px 0;color:var(--muted)}
+button,a.btn{display:inline-flex;align-items:center;border-radius:9px;border:1px solid var(--edge);background:#173236;color:#eefbf8;min-height:50px;padding:8px 16px;font:inherit;font-weight:700;cursor:pointer;text-decoration:none}
+.primary{background:var(--teal);color:#082322;border-color:var(--teal)}
+button:disabled{opacity:.5}
+.actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:12px 0}
+.boxes{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.box{padding:12px 14px;border:1px solid var(--edge);border-radius:12px;background:#112428;min-width:0}
+.wide{grid-column:1/-1}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0;font-size:15px}
+dt{color:var(--muted)}dd{margin:0;text-align:right;overflow-wrap:anywhere}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:3px 4px;text-align:right;font-weight:400;vertical-align:top}th{color:var(--muted)}
+td:first-child,th:first-child{text-align:left;color:var(--muted)}
+.pass{color:var(--teal)}.marginal,.inconclusive,.warn{color:var(--gold)}.fail{color:var(--red)}
+#stage{position:fixed;inset:0;visibility:hidden;z-index:-1;background:#222}
+#stage.on{visibility:visible;z-index:5}
+#map{position:absolute;inset:0}
+#hud{position:absolute;left:10px;top:10px;background:#0a171ae6;padding:10px 14px;border-radius:10px;display:flex;gap:14px;align-items:center}
+#credit{position:absolute;right:0;bottom:0;background:#fffd;color:#222;font-size:12px;padding:2px 6px}
+#credit a,footer a{color:inherit}
+footer{border-top:1px solid var(--edge);margin-top:14px;padding-top:10px;color:var(--muted);font-size:13px}
+[hidden]{display:none!important}
+@media(max-width:600px){.boxes{grid-template-columns:1fr}}
+</style>
+<main>
+<header><span class="brand">Dreamline Overland</span><span>M1.4 &nbsp;/&nbsp; Rendering test</span></header>
+<h1 id="title">MapLibre rendering test</h1>
+<p id="intro">Prepare this test while connected. It stores an 8 MiB sample map of Huntington Beach and never uses your location.</p>
+<div id="setup" class="actions">
+<button class="primary" id="prepare">Prepare test</button>
+<a hidden class="btn primary" id="open" href="./field.html">Open rendering test</a>
+</div>
+<p class="warn" id="notice" role="status"></p>
+<div id="panel" hidden>
+<div class="actions">
+<button class="primary" id="run" disabled>Start 2.5 min test</button>
+<button id="loop" disabled>Loop until stopped</button>
+<button id="reduced" disabled>Reduced resolution</button>
+<button id="older" hidden>Earlier run</button>
+<button id="erase" hidden>Clear results</button>
+</div>
+<div class="boxes">
+<section class="box wide"><h2 id="runTitle">Result</h2>
+<p id="verdict" style="font-size:22px;font-weight:700"></p><p id="advice"></p>
+<table id="table"></table></section>
+<section class="box"><h2>This launch</h2><dl id="launch"></dl></section>
+<section class="box"><h2>Recovery and faults</h2><dl id="faults"></dl></section>
+</div>
+</div>
+<footer>Use controls only while parked. Movement is simulated. <a href="https://openfreemap.org">OpenFreeMap</a> <a href="https://www.openmaptiles.org/">© OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. Map services and data available from U.S. Geological Survey, National Geospatial Program. <a href="NOTICES.txt">Licenses</a></footer>
+</main>
+<div id="stage"><div id="map"></div>
+<div id="hud"><span id="hudText"></span><button id="stop">Stop</button></div>
+<div id="credit">Simulated drive · OpenFreeMap © OpenMapTiles © OpenStreetMap contributors · USGS The National Map</div>
+</div>
+<script type="module" src="app.js"></script>
+</html>
