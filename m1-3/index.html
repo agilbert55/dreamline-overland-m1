@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="en" data-receipt="UNSTAMPED">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:,">
+<title>Dreamline Overland M1.3</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--muted:#b2c7c9;--gold:#ffce7d;--teal:#73ead0;--edge:#355054}
+body{background:#0a171a;color:#f2f7f5;margin:0;font:16px/1.35 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{margin:auto;max-width:1160px;padding:clamp(12px,2.2vw,28px)}
+header{display:flex;justify-content:space-between;align-items:center;padding-bottom:10px;border-bottom:1px solid var(--edge);gap:12px}
+.kicker,header,h2{font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted)}
+.brand{color:var(--teal)}
+h1{font-size:clamp(22px,2.6vw,30px);line-height:1.1;margin:14px 0 6px}
+h2{margin:0 0 8px;color:var(--teal)}
+p{margin:4px 0;color:var(--muted)}
+.top{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0}
+article,section.box{padding:12px 14px;border:1px solid var(--edge);border-radius:12px;background:#112428;min-width:0}
+article strong{display:block;font-size:clamp(20px,2.6vw,28px);line-height:1.15;margin:6px 0 4px;overflow-wrap:anywhere}
+article p{font-size:14px;margin:0}
+.boxes{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0;font-size:15px}
+dt{color:var(--muted)}dd{margin:0;text-align:right;overflow-wrap:anywhere}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:3px 4px;text-align:right;font-weight:400}th{color:var(--muted)}
+th:first-child,td:first-child{text-align:left;color:var(--muted)}
+.good{color:var(--teal)}.warn{color:var(--gold)}
+button{appearance:none;border-radius:9px;border:1px solid var(--edge);background:#173236;color:#eefbf8;min-height:50px;padding:8px 16px;font:inherit;font-weight:700;cursor:pointer}
+a{display:inline-flex;align-items:center;border-radius:9px;min-height:50px;padding:8px 16px;font-weight:700;text-decoration:none}
+.primary{background:var(--teal);color:#082322;border-color:var(--teal)}
+button:disabled{opacity:.55}
+.actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:12px 0}
+label{display:flex;align-items:center;gap:8px}input{accent-color:var(--teal);width:22px;height:22px}
+footer{border-top:1px solid var(--edge);margin-top:14px;padding-top:10px;color:var(--muted);font-size:13px}
+[hidden]{display:none!important}
+@media(max-width:560px){.top,.boxes{grid-template-columns:1fr}}
+</style>
+<main>
+<header><span class="brand">Dreamline Overland</span><span>M1.3 &nbsp;/&nbsp; Position review</span></header>
+<h1 id="title">Review the first position after a drive</h1>
+<p id="intro">Prepare this test while connected. Earlier tests stay separate and unchanged.</p>
+<div id="setup" class="actions">
+<button class="primary" id="prepare">Prepare test</button>
+<a hidden class="primary" id="open" href="./field.html">Open position review</a>
+<p id="message" class="warn" role="status"></p>
+</div>
+<div id="panel" hidden>
+<div class="actions">
+<button class="primary" id="toggle">Start test</button>
+<button id="older" hidden>Earlier run</button>
+<button id="erase" hidden>Clear saved runs</button>
+<label><input type="checkbox" id="save" checked>Save summaries on this device</label>
+</div>
+<p class="warn" id="notice" role="status"></p>
+<div class="top">
+<article><div class="kicker">Position status</div><strong id="status">Off</strong><p id="statusInfo"></p></article>
+<article><div class="kicker">Time to current position</div><strong id="wait">None</strong><p id="waitInfo"></p></article>
+<article><div class="kicker">Farthest from start</div><strong id="far">None</strong><p id="farInfo"></p></article>
+</div>
+<div class="boxes">
+<section class="box"><h2>First reading</h2><dl>
+<dt>Position timestamp</dt><dd id="firstRaw"></dd>
+<dt>Read as</dt><dd id="firstClock"></dd>
+<dt>Browser timestamp</dt><dd id="firstWall"></dd>
+<dt>Browser local time</dt><dd id="firstLocal"></dd>
+<dt>Age</dt><dd id="firstAge"></dd>
+<dt>Previous day?</dt><dd id="firstDay"></dd>
+<dt>Arrived after start</dt><dd id="firstDelay"></dd>
+</dl></section>
+<section class="box"><h2>Readings</h2><dl>
+<dt>Received</dt><dd id="total"></dd>
+<dt>Current</dt><dd id="nCur"></dd>
+<dt>Stale</dt><dd id="nStale"></dd>
+<dt>Repeated timestamp</dt><dd id="nRep"></dd>
+<dt>Rejected</dt><dd id="nRej"></dd>
+<dt>Unchanged coordinates</dt><dd id="nSame"></dd>
+<dt>Location errors</dt><dd id="nErr"></dd>
+<dt>Longest gap</dt><dd id="gap"></dd>
+</dl></section>
+<section class="box"><h2>Clock behavior</h2><table>
+<tr><th></th><th>Moving</th><th>Stationary</th></tr>
+<tr><td>Time observed</td><td id="mTime"></td><td id="sTime"></td></tr>
+<tr><td>Updates</td><td id="mN"></td><td id="sN"></td></tr>
+<tr><td>Clock rate</td><td id="mRate"></td><td id="sRate"></td></tr>
+<tr><td>Average age</td><td id="mAvg"></td><td id="sAvg"></td></tr>
+<tr><td>Oldest age</td><td id="mMax"></td><td id="sMax"></td></tr>
+<tr><td>Longest stall</td><td id="mStall"></td><td id="sStall"></td></tr>
+<tr><td>Repeated / stale</td><td id="mRep"></td><td id="sRep"></td></tr>
+</table><p id="clockInfo"></p></section>
+<section class="box"><h2>Effect of the first reading</h2><dl>
+<dt>Distorted displacement?</dt><dd id="verdict"></dd>
+<dt>First to current start</dt><dd id="offset"></dd>
+<dt>Farthest, from first</dt><dd id="farA"></dd>
+<dt>Farthest, from current</dt><dd id="farB"></dd>
+<dt>Final, from first</dt><dd id="endA"></dd>
+<dt>Final, from current</dt><dd id="endB"></dd>
+<dt>Distance along path</dt><dd id="path"></dd>
+<dt>Top speed / accuracy</dt><dd id="speed"></dd>
+<dt>Local page code</dt><dd id="page" class="good"></dd>
+</dl></section>
+</div>
+</div>
+<footer>Use controls only while parked. A passenger can observe during travel. Coordinates and heading are never displayed, saved or sent. Saved summaries hold times, counts and distances. Keep using Gaia for navigation.</footer>
+</main>
+<script>
+"use strict";
+const el=id=>document.getElementById(id);
+const put=(id,v,kind="")=>{el(id).textContent=String(v);el(id).className=kind};
+const receipt=document.documentElement.dataset.receipt;
+const field=location.pathname.endsWith("/field.html");
+const root=new URL("./",location.href).href;
+const key="dreamline:position:1.3:"+root;
+const local=field&&/^[A-F0-9]{8}$/.test(receipt);
+
+const DAY=86400000,FRESH=15000,AHEAD=2000,WRAP=60000,MAXACC=100,MAXSPEED=90,KEEP=3;
+const KINDS={1:"Unix milliseconds",2:"Unix seconds",3:"Unix microseconds",4:"Microseconds since local midnight"};
+const SCALE={1:1,2:1000,3:0.001,4:0.001};
+const DAYS={1:"No",2:"Likely yes, time of day is ahead of now",3:"Yes, matches an earlier saved run",4:"Yes",5:"Unclear, same day or an earlier day"};
+const REASONS={bad:"invalid",clock:"unknown clock",back:"went backward",ahead:"ahead of clock",acc:"low accuracy",jump:"jump"};
+
+function setup(){
+  if(field&&!local){
+    el("setup").hidden=true;put("title","Missing local page code");
+    put("intro","Record the result. Verify the hosting path and service worker before trying again.");return;
+  }
+  if(!local){
+    el("prepare").onclick=async()=>{
+      el("prepare").disabled=true;put("message","Preparing this browser…","warn");
+      let timeout;
+      try{
+        if(!isSecureContext||!navigator.serviceWorker||!window.caches)throw Error("Secure browser storage is required.");
+        const ready=async()=>{
+          const reg=await navigator.serviceWorker.register("./sw.js",{scope:"./"});
+          if(reg.scope!==root)throw Error("Wrong worker scope.");
+          const active=await navigator.serviceWorker.ready;
+          if(active.scope!==root||!active.active)throw Error("Worker unavailable.");
+        };
+        await Promise.race([ready(),new Promise((_,no)=>{timeout=setTimeout(()=>no(Error("Setup timed out.")),20000)})]);
+        el("prepare").hidden=true;el("open").hidden=false;
+        put("message","Bookmark the next page in this browser.","good");
+      }catch(e){put("message",String(e),"warn")}
+      finally{clearTimeout(timeout);el("prepare").disabled=false}
+    };
+    return;
+  }
+  el("setup").hidden=true;el("panel").hidden=false;put("page",receipt,"good");
+  runs=load();view=0;showStopped();
+}
+
+function distance(a,b){
+  const r=Math.PI/180,h=Math.sin((b[0]-a[0])*r/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin((b[1]-a[1])*r/2)**2;
+  return 12742000*Math.asin(Math.sqrt(Math.min(1,h)));
+}
+const fin=Number.isFinite;
+function metres(m){return !fin(m)?"None":m>=1609.344?(m/1609.344).toFixed(2)+" mi":Math.round(m)+" m"}
+function span(ms){
+  if(!fin(ms))return "Unknown";
+  const s=Math.abs(ms)/1000,sign=ms<0?"-":"";
+  if(s<120)return sign+s.toFixed(1)+" s";
+  if(s<7200)return sign+Math.floor(s/60)+" min "+Math.floor(s%60)+" s";
+  return sign+Math.floor(s/3600)+" h "+Math.floor(s%3600/60)+" min";
+}
+const two=n=>String(n).padStart(2,"0");
+function clockText(ms,date=true){
+  if(!fin(ms))return "Unknown";
+  const d=new Date(ms),t=two(d.getHours())+":"+two(d.getMinutes())+":"+two(d.getSeconds());
+  return date?(d.getMonth()+1)+"/"+d.getDate()+" "+t:t+"."+Math.floor(d.getMilliseconds()/100);
+}
+function dayStart(wall,shift=0){const d=new Date(wall);return new Date(d.getFullYear(),d.getMonth(),d.getDate()+shift).getTime()}
+function onDay(wall,ms,shift=0){
+  const d=new Date(wall),h=Math.floor(ms/3600000),m=Math.floor(ms%3600000/60000);
+  return new Date(d.getFullYear(),d.getMonth(),d.getDate()+shift,h,m,0,Math.round(ms%60000)).getTime();
+}
+
+function guessKind(t,wall,known){
+  if(known===4&&t===0)return 4;
+  if(!fin(t)||t<=0)return 0;
+  for(const k of [1,2,3])if(Math.abs(wall-t*SCALE[k])<=30*DAY)return k;
+  return t/1000<DAY?4:0;
+}
+// Returns the interpreted time of a reading and whether it points to an earlier day.
+function interpret(t,wall,kind,prior){
+  if(kind!==4){
+    const at=t*SCALE[kind];
+    return {at,day:at<dayStart(wall)?4:1};
+  }
+  const ms=t/1000,today=onDay(wall,ms);
+  if(prior&&prior.kind===4&&fin(prior.lastAt)&&prior.lastAt<dayStart(wall)){
+    const d=ms-prior.lastRaw/1000;
+    if(d>=0&&d<=120000&&(d===0||wall-today>FRESH))return {at:onDay(prior.lastAt,ms),day:3};
+  }
+  if(today-wall>WRAP)return {at:onDay(wall,ms,-1),day:2};
+  return {at:today,day:wall-today>FRESH?5:1};
+}
+
+const bucket=()=>({ms:0,n:0,dc:0,dt:0,ageSum:0,ageN:0,ageMax:null,stall:0,rep:0,stale:0});
+const blank=()=>({v:13,start:0,seconds:0,kind:0,count:0,cur:0,stale:0,rep:0,rej:0,same:0,err:0,errCode:0,
+  why:{bad:0,clock:0,back:0,ahead:0,acc:0,jump:0},
+  fRaw:null,fWall:null,fAt:null,fAge:null,fDay:0,fDelay:null,
+  wait:null,before:0,gap:0,catchup:0,hidden:0,
+  offset:null,farA:null,endA:null,farB:null,endB:null,path:0,top:null,acc:null,limit:20,
+  lastRaw:null,lastAt:null,m:bucket(),s:bucket(),u:bucket()});
+
+let runs=[],view=0,stats=blank(),active=false,watch=null,session=0,writing=false,writeError=false;
+let began=0,lastWrite=-Infinity,mem=null,error="",prior=null;
+
+function load(){
+  try{const a=JSON.parse(localStorage.getItem(key));return Array.isArray(a)?a.filter(r=>r&&r.v===13&&r.m&&r.s&&r.u&&r.why).slice(0,KEEP):[]}
+  catch{return []}
+}
+function save(force){
+  if(!writing||!stats.count||writeError)return;
+  const now=performance.now();
+  if(!force&&now-lastWrite<2000)return;
+  try{localStorage.setItem(key,JSON.stringify([stats,...runs].slice(0,KEEP)));lastWrite=now}
+  catch{writeError=true;put("notice","Summary could not be saved. Photograph this screen while parked.","warn")}
+}
+
+function motion(c,pair,mono,usable){
+  if(fin(c.speed)&&c.speed>=0)return c.speed>=1?"m":"s";
+  if(!usable)return "u";
+  if(!mem.ref){mem.ref={pair,mono};return "u"}
+  const dt=(mono-mem.ref.mono)/1000;
+  if(dt>=3){mem.mode=distance(mem.ref.pair,pair)/dt>=1?"m":"s";mem.ref={pair,mono}}
+  return mem.mode||"u";
+}
+
+function receive(p){
+  const mono=performance.now(),wall=Date.now(),t=p&&p.timestamp,c=(p&&p.coords)||{};
+  const S=stats,M=mem;
+  S.count++;S.seconds=(mono-began)/1000;error="";
+  const dt=M.mono===null?0:mono-M.mono;
+  S.gap=Math.max(S.gap,dt);
+  const valid=fin(c.latitude)&&fin(c.longitude)&&Math.abs(c.latitude)<=90&&Math.abs(c.longitude)<=180;
+  const pair=valid?[c.latitude,c.longitude]:null;
+  const acc=fin(c.accuracy)&&c.accuracy>=0?c.accuracy:null;
+  const guess=guessKind(t,wall,M.kind),kind=M.locked&&guess!==M.kind?0:guess;
+  const read=kind?interpret(t,wall,kind,M.trusted?null:prior):null;
+  const age=read?wall-read.at:null;
+  let force=false;
+
+  // Captured inside the callback, before any filtering or repaint.
+  if(S.count===1){
+    S.fRaw=fin(t)?t:null;S.fWall=wall;S.fDelay=mono-began;S.kind=kind;
+    if(read){S.fAt=read.at;S.fAge=age;S.fDay=read.day}
+    force=true;
+  }
+  if(kind&&kind!==M.kind){M.kind=S.kind=kind;M.at=null}
+
+  let verdict,why="";
+  const fresh=read&&age<=FRESH&&age>=-AHEAD;
+  if(!valid||!fin(t)){verdict="rej";why="bad"}
+  else if(t===M.raw)verdict="rep";
+  else if(!read){verdict="rej";why="clock"}
+  else if(M.at!==null&&read.at<M.at){verdict="rej";why="back"}
+  else if(age<-AHEAD){verdict="rej";why="ahead"}
+  else if(!fresh)verdict="stale";
+  else if(acc===null||acc>MAXACC){verdict="rej";why="acc"}
+  else if(M.good){
+    const d=distance(M.good.pair,pair),secs=Math.max((read.at-M.good.at)/1000,0.1);
+    if(d>50&&d/secs>MAXSPEED&&++M.jumps<20){verdict="rej";why="jump"}
+    else verdict="cur";
+  }else verdict="cur";
+  S[verdict]++;if(why)S.why[why]++;
+
+  if(pair){
+    if(!M.first)M.first=pair;
+    if(M.prev&&M.prev[0]===pair[0]&&M.prev[1]===pair[1])S.same++;
+    M.prev=pair;
+    S.endA=distance(M.first,pair);S.farA=Math.max(S.farA||0,S.endA);
+  }
+
+  const b=S[motion(c,pair,mono,verdict==="cur")];
+  b.n++;b.ms+=dt;
+  if(verdict==="rep")b.rep++;
+  if(verdict==="stale")b.stale++;
+
+  if(read&&verdict!=="rej"){
+    if(M.trusted){
+      b.ageSum+=age;b.ageN++;b.ageMax=b.ageMax===null?age:Math.max(b.ageMax,age);
+      if(M.rate){
+        let dc=t-M.rate.raw;
+        if(kind===4&&dc<0)dc+=DAY*1000;
+        const gapMs=mono-M.rate.mono;
+        // Overall rate identifies the clock unit. Stall and age expose pauses.
+        if(dc*SCALE[kind]>gapMs+30000)S.catchup++;
+        else if(dc>=0){b.dc+=dc;b.dt+=gapMs}
+      }
+    }
+    M.rate={raw:t,mono};
+    if(M.at===null||read.at>M.at){
+      if(M.adv!==null&&M.trusted)b.stall=Math.max(b.stall,mono-M.adv);
+      M.at=read.at;M.adv=mono;S.lastRaw=t;S.lastAt=read.at;
+    }
+  }
+  if(M.trusted&&M.adv!==null)b.stall=Math.max(b.stall,mono-M.adv);
+  if(fin(t))M.raw=t;
+  M.mono=mono;
+
+  if(verdict==="cur"){
+    M.jumps=0;
+    if(!M.trusted){
+      M.trusted={pair};M.locked=true;M.kind=S.kind=kind;M.leg=pair;
+      S.wait=mono-began;S.before=S.count-1;
+      S.offset=distance(M.first,pair);S.limit=Math.max(20,2*acc);
+      force=true;
+    }
+    M.good={pair,at:read.at,mono,age};
+    S.endB=distance(M.trusted.pair,pair);S.farB=Math.max(S.farB||0,S.endB);
+    const leg=distance(M.leg,pair);
+    if(leg>=10){S.path+=leg;M.leg=pair}
+    S.acc=acc;
+    if(fin(c.speed)&&c.speed>=0)S.top=Math.max(S.top||0,c.speed);
+  }
+  save(force);
+}
+
+function distorted(S){
+  if(!fin(S.offset))return null;
+  return S.offset>S.limit||Math.abs(S.farA-S.farB)>S.limit||Math.abs(S.endA-S.endB)>S.limit;
+}
+function render(){
+  const S=stats,any=S.count>0;
+  put("wait",fin(S.wait)?span(S.wait):any?"Not yet":"None",any&&!fin(S.wait)?"warn":"");
+  put("waitInfo",fin(S.wait)?"Readings before it: "+S.before:any?"No current position received":"Waiting for a reading");
+  put("far",metres(S.farB));
+  put("farInfo",fin(S.endB)?"Latest distance "+metres(S.endB):"Measured from the first current position");
+
+  put("firstRaw",any?(fin(S.fRaw)?S.fRaw:"Missing"):"None");
+  put("firstClock",fin(S.fAt)?clockText(S.fAt):any?"Unrecognized":"None");
+  put("firstWall",any?S.fWall:"None");
+  put("firstLocal",any?clockText(S.fWall):"None");
+  put("firstAge",any?span(S.fAge):"None",fin(S.fAge)&&S.fAge>FRESH?"warn":"");
+  put("firstDay",any?(DAYS[S.fDay]||"Unknown"):"None",S.fDay>1?"warn":"");
+  put("firstDelay",any?span(S.fDelay):"None");
+
+  put("total",S.count+" in "+Math.round(S.seconds)+" s");
+  put("nCur",S.cur);put("nStale",S.stale,S.stale?"warn":"");put("nRep",S.rep);
+  const why=Object.keys(REASONS).filter(k=>S.why[k]).map(k=>S.why[k]+" "+REASONS[k]).join(", ");
+  put("nRej",S.rej+(why?" ("+why+")":""),S.rej?"warn":"");
+  put("nSame",S.same);
+  put("nErr",S.err+(S.err?" (last: "+errText(S.errCode)+")":""),S.err?"warn":"");
+  put("gap",any?span(S.gap):"None");
+
+  for(const k of ["m","s"]){
+    const b=S[k],has=b.n>0;
+    put(k+"Time",has?span(b.ms):"None");
+    put(k+"N",has?b.n+(b.ms>0?" ("+(b.n/(b.ms/1000)).toFixed(1)+"/s)":""):"0");
+    put(k+"Rate",b.dt>=5000?(b.dc/b.dt).toFixed(1)+"×":"None");
+    put(k+"Avg",b.ageN?span(b.ageSum/b.ageN):"None");
+    put(k+"Max",b.ageN?span(b.ageMax):"None",b.ageMax>FRESH?"warn":"");
+    put(k+"Stall",b.ageN?span(b.stall):"None",b.stall>FRESH?"warn":"");
+    put(k+"Rep",has?b.rep+" / "+b.stale:"None");
+  }
+  const extra=[];
+  if(S.u.n)extra.push(S.u.n+" readings had unknown motion");
+  if(S.catchup)extra.push(S.catchup+" clock jumps excluded");
+  if(S.hidden)extra.push("page hidden "+S.hidden+"×");
+  put("clockInfo",(KINDS[S.kind]||"Clock not identified")+(S.kind?". Expected "+(1/SCALE[S.kind])+"×.":".")+(extra.length?" "+extra.join(", ")+".":""));
+
+  const d=distorted(S);
+  put("verdict",d===null?(any?"Unknown":"None"):d?"Yes":"No",d?"warn":d===false?"good":"");
+  put("offset",metres(S.offset));
+  put("farA",metres(S.farA));put("farB",metres(S.farB));
+  put("endA",metres(S.endA));put("endB",metres(S.endB));
+  put("path",fin(S.farB)?metres(S.path):"None");
+  put("speed",(fin(S.top)?Math.round(S.top*2.23694)+" mph":"None")+" / "+metres(S.acc));
+}
+function errText(c){return ({1:"permission denied",2:"unavailable",3:"timed out"})[c]||"error"}
+
+function paint(){
+  if(!active)return;
+  const mono=performance.now();
+  stats.seconds=(mono-began)/1000;
+  render();
+  const g=mem.good;
+  if(error){put("status","Check feed","warn");put("statusInfo","Location "+error)}
+  else if(!g){put("status",stats.count?"Not current":"Waiting","warn");put("statusInfo",stats.count?"Waiting for a current position":"Waiting for the first reading")}
+  else{
+    const age=g.age+(mono-g.mono);
+    put("status",age>FRESH?"Stale":"Current",age>FRESH?"warn":"good");
+    put("statusInfo","Last current position "+span(age)+" ago");
+  }
+}
+function showStopped(unsaved){
+  if(!unsaved)stats=runs[view]||blank();
+  const any=stats.count>0;
+  put("title",unsaved?"Test stopped":any?(view?"Earlier run "+(view+1)+" of "+runs.length:"Latest run"):"Ready to test");
+  put("intro",any?"Past measurements from the run started "+clockText(stats.start)+".":"Bookmark this page. Start while parked, drive, then review here after parking.");
+  render();
+  put("status","Off");put("statusInfo",any?"Run lasted "+span(stats.seconds*1000):"Start to request location");
+  put("toggle",any?"Start new test":"Start test","primary");
+  el("older").hidden=runs.length<2&&!(unsaved&&runs.length);
+  el("erase").hidden=!runs.length;
+  put("notice",writeError?"This run was not saved.":unsaved&&any?"This run stays on screen only until the page closes.":"The last "+KEEP+" runs are kept. The oldest is replaced.","warn");
+}
+function stop(){
+  if(!active)return;
+  active=false;session++;
+  stats.seconds=(performance.now()-began)/1000;
+  save(true);
+  if(watch!==null)try{navigator.geolocation.clearWatch(watch)}catch{}
+  watch=null;mem=null;el("save").disabled=false;
+  const kept=writing&&stats.count>0&&!writeError;
+  writing=false;
+  if(kept){runs=load();view=0;showStopped()}
+  else{view=-1;showStopped(true)}
+}
+function start(){
+  if(!local||active)return;
+  if(!navigator.geolocation){put("notice","Location unavailable.","warn");return}
+  const token=++session;
+  runs=load();prior=runs.find(r=>fin(r.lastRaw))||null;
+  stats=blank();stats.start=Date.now();began=performance.now();lastWrite=-Infinity;error="";
+  mem={mono:null,raw:null,at:null,adv:null,kind:0,locked:false,first:null,prev:null,trusted:null,good:null,leg:null,rate:null,ref:null,mode:null,jumps:0};
+  active=true;writing=el("save").checked;writeError=false;
+  el("save").disabled=true;el("older").hidden=true;el("erase").hidden=true;
+  put("toggle","Stop test","primary");put("title","Recording");
+  put("intro","Review these results after parking.");
+  put("notice",writing?"Times, counts and distances are saved on this device.":"This run stays in memory only.","warn");
+  paint();
+  try{
+    watch=navigator.geolocation.watchPosition(p=>{if(active&&token===session)receive(p)},e=>{
+      if(!active||token!==session)return;
+      stats.err++;stats.errCode=e.code||0;error=errText(e.code);save(false);paint();
+    },{enableHighAccuracy:true,maximumAge:0,timeout:20000});
+  }catch{stop();put("notice","The browser could not start the test.","warn")}
+}
+el("toggle").onclick=()=>active?stop():start();
+el("older").onclick=()=>{if(active||!runs.length)return;writeError=false;view=(view+1)%runs.length;showStopped()};
+el("erase").onclick=()=>{
+  if(active||!local)return;
+  try{localStorage.removeItem(key);runs=[];view=0;writeError=false;showStopped()}
+  catch{put("notice","Saved runs could not be cleared.","warn")}
+};
+// A brief hidden period, such as a camera view, does not end the run.
+document.addEventListener("visibilitychange",()=>{if(active&&document.hidden){stats.hidden++;save(true)}});
+addEventListener("pagehide",stop);
+setInterval(paint,250);
+setup();
+</script>
+</html>
