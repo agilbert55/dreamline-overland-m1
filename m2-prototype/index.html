@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Dreamline Overland · Concept C review</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="vendor/maplibre-gl.css">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <div id="map"></div>
+
+  <div id="hud" class="hud">
+    <div id="instruction" class="panel instruction">
+      <div class="kicker" id="modeLabel">Follow</div>
+      <div class="title" id="instructionTitle">Goldenwest Street</div>
+      <div class="sub" id="instructionSub">Continue</div>
+    </div>
+    <div id="confidence" class="panel confidence">
+      <div class="kicker" id="confidenceLabel">Position current</div>
+      <div class="title" id="confidenceAge">Age 0.4 s</div>
+    </div>
+    <div id="roadChip" class="chip" hidden></div>
+    <div id="coverBanner" class="banner" hidden>Outside saved map</div>
+    <div id="sim" class="sim">SIM</div>
+    <div id="compass" class="compass" hidden><span>N</span></div>
+    <div id="scale" class="scale" hidden><i></i><span></span></div>
+    <button id="recenter" class="recenter" type="button" hidden>Recenter</button>
+    <button id="basemapToggle" class="basemap-toggle" type="button" hidden>USGS topo</button>
+    <button id="legendToggle" class="legend-toggle" type="button" hidden>Legend</button>
+    <div id="legend" class="legend" hidden></div>
+    <div id="reviewBar" class="review-bar" hidden>
+      <button type="button" id="reviewPrev">Previous</button>
+      <button type="button" id="reviewNext">Next</button>
+      <button type="button" id="reviewPlay">Play approach</button>
+      <button type="button" id="reviewControls">Controls</button>
+    </div>
+    <div id="attrib" class="attrib">Simulated position · OpenFreeMap © OpenMapTiles © OpenStreetMap · USGS The National Map</div>
+  </div>
+
+  <div id="dock" class="dock">
+    <div class="dock-row">
+      <button type="button" data-area="hb">Huntington Beach</button>
+      <button type="button" data-area="ic">Indian Cove</button>
+      <button type="button" data-palette="day">Daylight</button>
+      <button type="button" data-palette="night">Night</button>
+      <button type="button" data-mode="follow">Follow</button>
+      <button type="button" data-mode="explore">Explore</button>
+      <button type="button" data-basemap="vector">Vector</button>
+      <button type="button" data-basemap="topo">USGS topo</button>
+    </div>
+    <div class="dock-row">
+      <button type="button" data-flag="route">Route</button>
+      <button type="button" data-flag="breadcrumb">Breadcrumb</button>
+      <button type="button" id="prevScene">Previous</button>
+      <button type="button" id="nextScene">Next</button>
+      <button type="button" id="playSeq">Play approach</button>
+      <button type="button" id="presentBtn">Presentation</button>
+    </div>
+    <div class="dock-row scenes" id="sceneRow"></div>
+    <p class="dock-note">Parked review only. Position, route, and coverage are simulated. Live map tiles are not a stored pack.</p>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
