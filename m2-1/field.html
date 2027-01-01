@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Dreamline Overland M2.1</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="vendor/maplibre-gl.css">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <div id="map"></div>
+  <div class="hud">
+    <div class="panel instruction">
+      <div class="kicker" id="modeLabel">Follow</div>
+      <div class="title" id="instructionTitle">Huntington Beach</div>
+      <div class="sub" id="instructionSub">Stored map</div>
+    </div>
+    <div class="panel confidence" id="confidence" data-state="finding">
+      <div class="kicker" id="confidenceLabel">Finding position</div>
+      <div class="title" id="confidenceAge">Age —</div>
+    </div>
+    <div id="coverBanner" class="banner" hidden>Outside saved map</div>
+    <div id="sim" class="sim">SIM</div>
+    <div id="compass" class="compass" hidden><span>N</span></div>
+    <div id="statusLine" class="status-line">Loading stored map…</div>
+    <div id="sourceNote" class="source-note"></div>
+    <div class="controls">
+      <button type="button" id="followBtn" class="on">Follow</button>
+      <button type="button" id="exploreBtn">Explore</button>
+      <button type="button" id="recenter" hidden>Recenter</button>
+      <button type="button" id="nightBtn">Night</button>
+      <select id="trace" aria-label="Replay trace"></select>
+      <button type="button" id="replayBtn">Play replay</button>
+      <button type="button" id="truckBtn">Use truck location</button>
+    </div>
+    <div class="attrib">Stored map · OpenFreeMap © OpenMapTiles © OpenStreetMap</div>
+  </div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
