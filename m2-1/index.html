@@ -15,14 +15,14 @@
     <p id="packFacts" class="note">Loading pack facts…</p>
     <p class="note">Pack prep limits: at most 3,000 tiles and 50,000,000 bytes (50 MB). 50 MiB is 52,428,800 bytes and is only a comparison. The current pack is inside both caps. An update needs room for the previous pack, the incoming slot, and staging.</p>
     <div class="actions">
-      <button class="primary" id="prepare" type="button">Prepare pack</button>
-      <button id="interrupt" type="button">Simulate interrupted update</button>
+      <button class="primary" id="prepare" type="button" disabled>Prepare pack</button>
+      <button id="interrupt" type="button" disabled>Simulate interrupted update</button>
       <a class="btn primary" id="open" href="./field.html" hidden>Open field map</a>
     </div>
     <p id="status" class="warn" role="status">Prepare while connected.</p>
     <section class="timing" aria-label="Prepare timing">
       <h2>Prepare timing</h2>
-      <p id="timingSummary" class="note">Elapsed time, throughput, and progress appear during prepare.</p>
+      <p id="timingSummary" class="note">Elapsed time, throughput, and progress appear during prepare. A later launch keeps the last update check and the last pack download.</p>
       <progress id="progress" max="1" value="0"></progress>
       <p id="progressText" class="note">Progress appears during prepare.</p>
       <table>
@@ -31,6 +31,15 @@
         </thead>
         <tbody id="timingRows">
           <tr><td colspan="2">No prepare timing yet.</td></tr>
+        </tbody>
+      </table>
+      <p id="lastDownloadSummary" class="note" hidden>No pack download measurement yet.</p>
+      <table id="lastDownloadTable" hidden>
+        <thead>
+          <tr><th>Last pack download stage</th><th>Elapsed</th></tr>
+        </thead>
+        <tbody id="lastDownloadRows">
+          <tr><td colspan="2">No pack download measurement yet.</td></tr>
         </tbody>
       </table>
     </section>

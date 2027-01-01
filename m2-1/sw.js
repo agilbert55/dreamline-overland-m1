@@ -1,7 +1,7 @@
 /* Dreamline Overland M2.1. Isolated worker. No fallback to external map services. */
 const root = self.registration.scope;
 const field = new URL("field.html", root).href;
-const cacheName = "dreamline-m21-shell-v7:" + root;
+const cacheName = "dreamline-m21-shell-v10:" + root;
 const SHELL = [
   "",
   "index.html",
