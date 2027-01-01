@@ -9,17 +9,17 @@
 *{box-sizing:border-box}
 :root{color-scheme:dark;--muted:#b2c7c9;--gold:#ffce7d;--teal:#73ead0;--red:#ff8f80;--edge:#355054}
 body{background:#0a171a;color:#f2f7f5;margin:0;font:15px/1.3 system-ui,sans-serif;font-variant-numeric:tabular-nums}
-main{margin:auto;max-width:1160px;padding:8px 12px 10px}
+main{margin:auto;max-width:1160px;padding:6px 12px 8px}
 header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-bottom:6px;border-bottom:1px solid var(--edge)}
 header,h2,.kicker{font-size:12px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:var(--muted)}
 .brand{color:var(--teal)}
-h1{font-size:22px;line-height:1.15;margin:8px 0 2px}
+h1{font-size:22px;line-height:1.15;margin:4px 0 2px}
 h2{margin:0 0 6px;color:var(--teal)}
 p{margin:3px 0;color:var(--muted)}
-.top,.pickers{display:grid;gap:8px;margin:8px 0}
+.top,.pickers{display:grid;gap:8px;margin:4px 0}
 .top{grid-template-columns:1.15fr .9fr .95fr}
 .pickers{grid-template-columns:1fr 1fr}
-.box{padding:8px 10px;border:1px solid var(--edge);border-radius:12px;background:#112428;min-width:0}
+.box{padding:7px 10px;border:1px solid var(--edge);border-radius:12px;background:#112428;min-width:0}
 dl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:0;font-size:14px}
 dt{color:var(--muted)}
 dd{margin:0;text-align:right;overflow-wrap:anywhere}
@@ -28,13 +28,14 @@ label.field{display:flex;flex-direction:column;gap:3px;margin-bottom:6px;color:v
 input[type=text]{min-height:40px;border-radius:8px;border:1px solid var(--edge);background:#0a171a;color:#f2f7f5;padding:6px 8px;font:inherit}
 input[type=file]{width:100%;min-height:44px;color:#eefbf8;font:inherit}
 button,a.btn{display:inline-flex;align-items:center;justify-content:center;border-radius:8px;border:1px solid var(--edge);background:#173236;color:#eefbf8;min-height:44px;padding:6px 12px;font:inherit;font-weight:700;cursor:pointer;text-decoration:none}
+button.observe{min-height:36px;padding:4px 10px;font-size:13px}
 .primary{background:var(--teal);color:#082322;border-color:var(--teal)}
 button:disabled{opacity:.5;cursor:not-allowed}
 .actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0}
 .status{margin-top:6px;font-size:13px;color:#eaf4f2}
 .pass{color:var(--teal)}.warn,.inconclusive{color:var(--gold)}.fail{color:var(--red)}.idle{color:var(--muted)}
 .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;overflow-wrap:anywhere}
-footer{border-top:1px solid var(--edge);margin-top:8px;padding-top:6px;color:var(--muted);font-size:12px}
+footer{border-top:1px solid var(--edge);margin-top:4px;padding-top:4px;color:var(--muted);font-size:12px}
 @media(max-width:980px){.top,.pickers{grid-template-columns:1fr}}
 </style>
 <main>
@@ -57,47 +58,55 @@ footer{border-top:1px solid var(--edge);margin-top:8px;padding-top:6px;color:var
 </section>
 <section class="box">
 <h2>Local read</h2>
-<p>Chosen files stay in this browser. Sample: <a href="./dreamline-m1-5-sample.txt" download="dreamline-m1-5-sample.txt">dreamline-m1-5-sample.txt</a>, 255 bytes.</p>
+<p>Chosen files stay in this browser. Sample: <a href="./dreamline-m1-5-sample.txt" download="dreamline-m1-5-sample.txt">dreamline-m1-5-sample.txt</a>, 255 bytes. Identity is size and SHA-256, not the file name.</p>
 <p class="mono" id="sampleHash">SHA-256 dd9b9b9035ae65e820797b06bb2d9d5d9fdecb603b693e0650381bdf90c1e226</p>
 <dl id="readRows"></dl>
 <div class="actions">
 <button id="sliceBtn" type="button" disabled>Read known byte range</button>
 </div>
-<p class="status idle" id="sliceStatus">Optional. Sample bytes 224–240 should be M15-RANGE-CHECK plus a newline.</p>
+<p class="status idle" id="sliceStatus">Optional. Sample offsets 224 through 239 inclusive should be M15-RANGE-CHECK plus a newline.</p>
 </section>
 </div>
 
 <section class="box">
 <h2>File pickers</h2>
-<p>Use one control at a time. Cancel is not a failure. An unclassified return stays inconclusive.</p>
+<p>Test both pickers independently. Record the actual event or exception, then whether a dialog was observed. A silent return is not successful dialog access. Cancel and inconclusive returns are not failures.</p>
 <div class="pickers">
 <div class="box">
 <div class="kicker">HTML file input</div>
 <div class="actions"><input id="htmlPicker" type="file"></div>
 <p class="status idle" id="htmlStatus">Not tried.</p>
+<div class="actions">
+<button type="button" class="observe" id="htmlDialogYes">Dialog observed</button>
+<button type="button" class="observe" id="htmlDialogNo">No dialog</button>
+</div>
 <dl id="htmlRows"></dl>
 </div>
 <div class="box">
 <div class="kicker">showOpenFilePicker</div>
 <div class="actions"><button class="primary" id="fsaPicker" type="button">Choose with showOpenFilePicker</button></div>
 <p class="status idle" id="fsaStatus">Not tried.</p>
+<div class="actions">
+<button type="button" class="observe" id="fsaDialogYes">Dialog observed</button>
+<button type="button" class="observe" id="fsaDialogNo">No dialog</button>
+</div>
 <dl id="fsaRows"></dl>
 </div>
 </div>
 </section>
 
-<footer>Parked use only. Do not clear browser data. Do not request persistence. Do not use a private route file. If a picker is missing, stop. Do not switch to the Pi. Reserved unused M1.5 names: dreamline-m1-5-diagnostic, dreamline-m1-5-cache.</footer>
+<footer>Parked use only. Do not clear browser data. Do not request persistence. Do not use a private route file. A phone result does not block a USB test. Do not disturb TeslaCam. If a picker is missing, stop. Do not switch to the Pi. Reserved unused M1.5 names: dreamline-m1-5-diagnostic, dreamline-m1-5-cache.</footer>
 </main>
 <script>
 "use strict";
 const SAMPLE = {
-  name: "dreamline-m1-5-sample.txt",
   size: 255,
   sha256: "dd9b9b9035ae65e820797b06bb2d9d5d9fdecb603b693e0650381bdf90c1e226",
   rangeStart: 224,
   rangeEnd: 240,
   rangeText: "M15-RANGE-CHECK\n"
 };
+const FULL_READ_LIMIT = 64 * 1024;
 const $ = id => document.getElementById(id);
 const hex = buf => Array.from(new Uint8Array(buf), v => v.toString(16).padStart(2, "0")).join("");
 function kind(value){
@@ -150,6 +159,12 @@ function formatMiB(n){
 function formatDpr(n){
   return Number.isFinite(n) ? n.toFixed(2).replace(/\.00$/, "").replace(/0$/, "") : String(n);
 }
+function errorText(err){
+  if(!err) return "unknown exception";
+  const name = err.name ? String(err.name) : "Error";
+  const message = err.message ? String(err.message) : "";
+  return message ? name + ": " + message : name;
+}
 async function refreshEnvironment(){
   const ua = navigator.userAgent || "";
   const tesla = $("teslaVersion").value.trim() || "not typed yet";
@@ -189,17 +204,22 @@ function refreshApis(){
   ]);
 }
 const pickerState = {
-  html: { presence: "unchecked", operational: "not tried", cancellation: "none", permission: "none", selection: "none" },
-  fsa: { presence: "unchecked", operational: "not tried", cancellation: "none", permission: "none", selection: "none" }
+  html: { presence: "unchecked", operational: "not tried", event: "none", dialog: "not recorded", cancellation: "none", permission: "none", selection: "none" },
+  fsa: { presence: "unchecked", operational: "not tried", event: "none", dialog: "not recorded", cancellation: "none", permission: "none", selection: "none" }
 };
 let currentFile = null;
 let currentSource = "";
+let currentDigest = null;
+let readGeneration = 0;
+let sliceGeneration = 0;
 function paintPicker(which){
   const s = pickerState[which];
   fill($(which + "Rows"), [
     ["API presence", s.presence, kind(s.presence)],
-    ["Operational", s.operational, kind(s.operational === "dialog used" ? "pass" : s.operational)],
-    ["Cancellation", s.cancellation, kind(s.cancellation === "none" ? "" : "cancelled")],
+    ["Operational", s.operational, kind(s.operational)],
+    ["Last event", s.event],
+    ["Dialog observed", s.dialog, s.dialog === "not recorded" ? "warn" : ""],
+    ["Cancellation", s.cancellation, kind(s.cancellation === "none" ? "" : s.cancellation)],
     ["Permission error", s.permission, kind(s.permission === "none" ? "" : "permission")],
     ["Successful selection", s.selection, kind(s.selection === "none" ? "" : s.selection)]
   ]);
@@ -209,45 +229,89 @@ function setStatus(id, text, cls){
   el.textContent = text;
   el.className = "status " + (cls || "idle");
 }
-function classifyError(err){
-  const name = err && err.name ? err.name : "";
-  if(name === "AbortError") return "cancelled";
-  if(name === "NotAllowedError" || name === "SecurityError") return "permission";
-  return "error";
+function recordDialog(which, value){
+  pickerState[which].dialog = value;
+  paintPicker(which);
+}
+function invalidateRead(reason){
+  readGeneration += 1;
+  sliceGeneration += 1;
+  currentFile = null;
+  currentSource = "";
+  currentDigest = null;
+  $("sliceBtn").disabled = true;
+  fill($("readRows"), [
+    ["Source control", "none"],
+    ["File name", "none"],
+    ["Byte size", "none"],
+    ["Full read", reason || "waiting for a chosen file"],
+    ["SHA-256", "none"],
+    ["Sample match", "none"]
+  ]);
+  $("sliceStatus").textContent = "Optional. Sample offsets 224 through 239 inclusive should be M15-RANGE-CHECK plus a newline.";
+  $("sliceStatus").className = "status idle";
 }
 async function sha256(buf){
   if(!crypto?.subtle?.digest) return null;
-  return hex(await crypto.subtle.digest("SHA-256", buf));
+  try {
+    return hex(await crypto.subtle.digest("SHA-256", buf));
+  } catch {
+    return null;
+  }
 }
-function prefixText(buf){
-  const bytes = new Uint8Array(buf).subarray(0, 48);
-  let text = "";
-  for(const b of bytes) text += (b >= 32 && b < 127) ? String.fromCharCode(b) : ".";
-  return text;
+function sampleVerdict(size, digest){
+  if(size !== SAMPLE.size) return { text: "not the known sample", cls: "" };
+  if(!digest) return { text: "verification unavailable", cls: "warn" };
+  if(digest === SAMPLE.sha256) return { text: "matched known sample", cls: "pass" };
+  return { text: "mismatch", cls: "fail" };
 }
-async function readSelected(file, source){
+async function readSelected(file, source, generation){
+  if(generation !== readGeneration) return;
   currentFile = file;
   currentSource = source;
+  currentDigest = null;
   $("sliceBtn").disabled = true;
   fill($("readRows"), [
     ["Source control", source],
     ["File name", file.name || "(no name)"],
     ["Byte size", String(file.size)],
-    ["Local read", "reading…"]
+    ["Full read", "reading…"],
+    ["SHA-256", "pending"],
+    ["Sample match", "pending"]
   ]);
   try {
+    if(file.size > FULL_READ_LIMIT){
+      if(generation !== readGeneration) return;
+      const verdict = sampleVerdict(file.size, null);
+      fill($("readRows"), [
+        ["Source control", source],
+        ["File name", file.name || "(no name)"],
+        ["Byte size", String(file.size)],
+        ["Full read", "skipped because the file is larger than 64 KiB"],
+        ["SHA-256", "not computed"],
+        ["Sample match", verdict.text, verdict.cls]
+      ]);
+      $("sliceBtn").disabled = typeof file.slice !== "function";
+      $("sliceStatus").textContent = typeof file.slice === "function"
+        ? "Selection succeeded. Full read was skipped. Optional range check is ready. Nothing was uploaded."
+        : "Selection succeeded. Full read was skipped. slice() is unavailable on this file.";
+      $("sliceStatus").className = "status pass";
+      return;
+    }
     if(typeof file.arrayBuffer !== "function") throw Error("arrayBuffer unavailable");
     const buf = await file.arrayBuffer();
+    if(generation !== readGeneration) return;
     const digest = await sha256(buf);
-    const sampleName = file.name === SAMPLE.name;
-    const sampleMatch = sampleName && file.size === SAMPLE.size && digest === SAMPLE.sha256;
+    if(generation !== readGeneration) return;
+    currentDigest = digest;
+    const verdict = sampleVerdict(file.size, digest);
     fill($("readRows"), [
       ["Source control", source],
       ["File name", file.name || "(no name)"],
       ["Byte size", String(file.size) + " · read " + buf.byteLength],
+      ["Full read", "completed locally"],
       ["SHA-256", digest || "unavailable", "mono"],
-      ["First bytes", prefixText(buf)],
-      ["Sample match", sampleName ? (sampleMatch ? "matched known sample" : "name matched, contents did not") : "not the known sample", sampleName ? (sampleMatch ? "pass" : "fail") : ""]
+      ["Sample match", verdict.text, verdict.cls]
     ]);
     $("sliceBtn").disabled = typeof file.slice !== "function";
     $("sliceStatus").textContent = typeof file.slice === "function"
@@ -255,15 +319,32 @@ async function readSelected(file, source){
       : "File read locally. slice() is unavailable on this file.";
     $("sliceStatus").className = "status pass";
   } catch (err) {
+    if(generation !== readGeneration) return;
+    currentFile = null;
+    currentSource = "";
+    currentDigest = null;
+    $("sliceBtn").disabled = true;
     fill($("readRows"), [
       ["Source control", source],
       ["File name", file.name || "(no name)"],
       ["Byte size", String(file.size)],
-      ["Local read", "failed: " + String(err && err.name ? err.name + ": " + err.message : err), "fail"]
+      ["Full read", "failed: " + errorText(err), "fail"],
+      ["SHA-256", "none"],
+      ["Sample match", "none"]
     ]);
     $("sliceStatus").textContent = "The file was chosen, but the local read failed.";
     $("sliceStatus").className = "status fail";
   }
+}
+function beginAttempt(which){
+  invalidateRead("previous read cleared for a new selection attempt");
+  pickerState[which].operational = "control tapped";
+  pickerState[which].event = "click";
+  pickerState[which].dialog = "not recorded";
+  pickerState[which].cancellation = "none";
+  pickerState[which].permission = "none";
+  pickerState[which].selection = "none";
+  paintPicker(which);
 }
 function markHtmlPresence(){
   const input = $("htmlPicker");
@@ -293,82 +374,98 @@ function markFsaPresence(){
 
 $("teslaVersion").addEventListener("input", refreshEnvironment);
 addEventListener("resize", refreshEnvironment);
+$("htmlDialogYes").addEventListener("click", () => recordDialog("html", "observed"));
+$("htmlDialogNo").addEventListener("click", () => recordDialog("html", "not observed"));
+$("fsaDialogYes").addEventListener("click", () => recordDialog("fsa", "observed"));
+$("fsaDialogNo").addEventListener("click", () => recordDialog("fsa", "not observed"));
 
 $("htmlPicker").addEventListener("click", () => {
-  pickerState.html.operational = "control tapped";
-  pickerState.html.cancellation = "none";
-  pickerState.html.permission = "none";
-  setStatus("htmlStatus", "HTML file control tapped. Waiting for a file, cancel, or an inconclusive return.", "idle");
-  paintPicker("html");
+  beginAttempt("html");
+  setStatus("htmlStatus", "HTML file control tapped. Waiting for a file, cancel event, or an inconclusive return.", "idle");
 });
 $("htmlPicker").addEventListener("cancel", () => {
-  pickerState.html.operational = "dialog used";
-  pickerState.html.cancellation = "cancelled";
+  pickerState.html.operational = "cancel event";
+  pickerState.html.event = "cancel";
+  pickerState.html.cancellation = "cancel event";
   pickerState.html.selection = "none";
-  setStatus("htmlStatus", "HTML picker cancelled. Cancellation is not a failure.", "warn");
+  setStatus("htmlStatus", "HTML picker reported a cancel event. Cancellation is not a failure.", "warn");
   paintPicker("html");
 });
 $("htmlPicker").addEventListener("change", async () => {
   const file = $("htmlPicker").files && $("htmlPicker").files[0];
   if(!file){
-    pickerState.html.operational = "returned with no file";
+    invalidateRead("previous read cleared after an inconclusive HTML return");
+    pickerState.html.operational = "inconclusive";
+    pickerState.html.event = "change with no file";
     pickerState.html.selection = "none";
-    pickerState.html.cancellation = $("htmlPicker").files ? "inconclusive empty list" : "inconclusive";
+    pickerState.html.cancellation = "inconclusive";
     setStatus("htmlStatus", "HTML picker returned with no file. Recorded as inconclusive, not failure.", "warn");
     paintPicker("html");
     return;
   }
-  pickerState.html.operational = "dialog used";
+  const generation = ++readGeneration;
+  sliceGeneration += 1;
+  currentFile = null;
+  currentDigest = null;
+  $("sliceBtn").disabled = true;
+  pickerState.html.operational = "file selected";
+  pickerState.html.event = "change";
   pickerState.html.cancellation = "none";
   pickerState.html.selection = "selected";
   setStatus("htmlStatus", "HTML picker selected a file.", "pass");
   paintPicker("html");
-  await readSelected(file, "HTML file input");
+  await readSelected(file, "HTML file input", generation);
 });
 
 $("fsaPicker").addEventListener("click", async () => {
-  pickerState.fsa.operational = "control tapped";
-  pickerState.fsa.cancellation = "none";
-  pickerState.fsa.permission = "none";
+  beginAttempt("fsa");
   setStatus("fsaStatus", "showOpenFilePicker called from a tap.", "idle");
-  paintPicker("fsa");
   if(typeof showOpenFilePicker !== "function"){
     pickerState.fsa.presence = "unavailable";
     pickerState.fsa.operational = "unavailable";
+    pickerState.fsa.event = "API absent";
     setStatus("fsaStatus", "showOpenFilePicker is unavailable.", "warn");
     paintPicker("fsa");
     return;
   }
+  const generation = readGeneration;
   try {
     const handles = await showOpenFilePicker({ multiple: false });
+    if(generation !== readGeneration) return;
     if(!handles || !handles[0] || typeof handles[0].getFile !== "function"){
       pickerState.fsa.operational = "inconclusive";
+      pickerState.fsa.event = "returned with no usable handle";
       pickerState.fsa.selection = "inconclusive";
       setStatus("fsaStatus", "showOpenFilePicker returned no usable handle. Inconclusive, not failure.", "warn");
       paintPicker("fsa");
       return;
     }
     const file = await handles[0].getFile();
-    pickerState.fsa.operational = "dialog used";
+    if(generation !== readGeneration) return;
+    const next = ++readGeneration;
+    sliceGeneration += 1;
+    pickerState.fsa.operational = "file selected";
+    pickerState.fsa.event = "showOpenFilePicker resolved";
     pickerState.fsa.selection = "selected";
     setStatus("fsaStatus", "showOpenFilePicker selected a file.", "pass");
     paintPicker("fsa");
-    await readSelected(file, "showOpenFilePicker");
+    await readSelected(file, "showOpenFilePicker", next);
   } catch (err) {
-    const kindName = classifyError(err);
-    if(kindName === "cancelled"){
-      pickerState.fsa.operational = "dialog used";
-      pickerState.fsa.cancellation = "cancelled";
-      pickerState.fsa.selection = "none";
-      setStatus("fsaStatus", "showOpenFilePicker cancelled. Cancellation is not a failure.", "warn");
-    } else if(kindName === "permission"){
-      pickerState.fsa.operational = "blocked";
-      pickerState.fsa.permission = (err && err.name) || "permission";
-      pickerState.fsa.selection = "none";
-      setStatus("fsaStatus", "showOpenFilePicker permission or security error: " + pickerState.fsa.permission, "warn");
+    if(generation !== readGeneration) return;
+    const name = err && err.name ? err.name : "Error";
+    pickerState.fsa.event = errorText(err);
+    pickerState.fsa.selection = "none";
+    if(name === "NotAllowedError" || name === "SecurityError"){
+      pickerState.fsa.operational = "permission or security exception";
+      pickerState.fsa.permission = name;
+      setStatus("fsaStatus", "showOpenFilePicker exception: " + errorText(err), "warn");
+    } else if(name === "AbortError"){
+      pickerState.fsa.operational = "inconclusive";
+      pickerState.fsa.cancellation = "not confirmed from AbortError";
+      setStatus("fsaStatus", "showOpenFilePicker exception: " + errorText(err) + " AbortError is not proof of cancel.", "warn");
     } else {
-      pickerState.fsa.operational = "error";
-      setStatus("fsaStatus", "showOpenFilePicker error: " + String(err && err.name ? err.name + ": " + err.message : err), "fail");
+      pickerState.fsa.operational = "inconclusive";
+      setStatus("fsaStatus", "showOpenFilePicker exception: " + errorText(err) + ". Recorded as inconclusive unless a later observation settles it.", "warn");
     }
     paintPicker("fsa");
   }
@@ -385,33 +482,43 @@ $("sliceBtn").addEventListener("click", async () => {
     $("sliceStatus").className = "status warn";
     return;
   }
+  const file = currentFile;
+  const source = currentSource;
+  const digest = currentDigest;
+  const generation = ++sliceGeneration;
   try {
-    const start = currentFile.name === SAMPLE.name ? SAMPLE.rangeStart : 0;
-    const end = currentFile.name === SAMPLE.name ? SAMPLE.rangeEnd : Math.min(16, currentFile.size);
-    const buf = await currentFile.slice(start, end).arrayBuffer();
-    const text = new TextDecoder().decode(buf);
-    if(currentFile.name === SAMPLE.name){
-      const matched = text === SAMPLE.rangeText && buf.byteLength === (SAMPLE.rangeEnd - SAMPLE.rangeStart);
-      $("sliceStatus").textContent = matched
-        ? "Range 224–240 matched M15-RANGE-CHECK. Source: " + currentSource + "."
-        : "Range 224–240 did not match the known sample. Read " + buf.byteLength + " bytes.";
-      $("sliceStatus").className = "status " + (matched ? "pass" : "fail");
+    const sampleSized = file.size === SAMPLE.size;
+    const start = sampleSized ? SAMPLE.rangeStart : 0;
+    const end = sampleSized ? SAMPLE.rangeEnd : Math.min(16, file.size);
+    const buf = await file.slice(start, end).arrayBuffer();
+    if(generation !== sliceGeneration || file !== currentFile) return;
+    if(sampleSized){
+      const text = new TextDecoder().decode(buf);
+      const rangeMatched = text === SAMPLE.rangeText && buf.byteLength === (SAMPLE.rangeEnd - SAMPLE.rangeStart);
+      if(!digest){
+        $("sliceStatus").textContent = "Offsets 224 through 239 inclusive were read from " + source + ". Sample verification unavailable because the digest is unavailable.";
+        $("sliceStatus").className = "status warn";
+      } else if(digest === SAMPLE.sha256){
+        $("sliceStatus").textContent = rangeMatched
+          ? "Offsets 224 through 239 inclusive matched M15-RANGE-CHECK. Source: " + source + "."
+          : "Offsets 224 through 239 inclusive did not match the known sample. Read " + buf.byteLength + " bytes.";
+        $("sliceStatus").className = "status " + (rangeMatched ? "pass" : "fail");
+      } else {
+        $("sliceStatus").textContent = "Offsets 224 through 239 inclusive were read from " + source + ". The file is not the known sample.";
+        $("sliceStatus").className = "status warn";
+      }
     } else {
-      $("sliceStatus").textContent = "Sliced bytes " + start + "–" + end + " from " + currentSource + ": " + prefixText(buf);
+      $("sliceStatus").textContent = "Range read from " + source + " succeeded for " + buf.byteLength + " bytes. File contents are not displayed.";
       $("sliceStatus").className = "status pass";
     }
   } catch (err) {
-    $("sliceStatus").textContent = "Range read failed: " + String(err && err.name ? err.name + ": " + err.message : err);
+    if(generation !== sliceGeneration) return;
+    $("sliceStatus").textContent = "Range read failed: " + errorText(err);
     $("sliceStatus").className = "status fail";
   }
 });
 
-fill($("readRows"), [
-  ["Source control", "none yet"],
-  ["File name", "none"],
-  ["Byte size", "none"],
-  ["Local read", "waiting for a chosen file"]
-]);
+invalidateRead("waiting for a chosen file");
 markHtmlPresence();
 markFsaPresence();
 refreshApis();
