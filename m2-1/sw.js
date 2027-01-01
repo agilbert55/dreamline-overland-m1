@@ -1,7 +1,7 @@
 /* Dreamline Overland M2.1. Isolated worker. No fallback to external map services. */
 const root = self.registration.scope;
 const field = new URL("field.html", root).href;
-const cacheName = "dreamline-m21-shell-v4:" + root;
+const cacheName = "dreamline-m21-shell-v7:" + root;
 const SHELL = [
   "",
   "index.html",
@@ -21,6 +21,7 @@ const SHELL = [
   "js/style.js",
   "js/sources.js",
   "js/storage.js",
+  "js/build.js",
 ];
 const CSP =
   "default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'";
@@ -28,12 +29,12 @@ const CSP =
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(cacheName);
-    for (const f of SHELL) {
+    await Promise.all(SHELL.map(async (f) => {
       const url = new URL(f, root).href;
       const r = await fetch(url, { cache: "no-store", redirect: "error" });
       if (!r.ok) throw Error("Could not cache " + (f || "page"));
       await cache.put(url, r);
-    }
+    }));
     await self.skipWaiting();
   })());
 });

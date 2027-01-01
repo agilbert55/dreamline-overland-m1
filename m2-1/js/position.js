@@ -70,6 +70,26 @@ export class PositionEngine {
     this.mode = "follow";
     this.counts = { received: 0, accepted: 0, repeated: 0, staleIncoming: 0, rejected: 0 };
     this.lastEvent = "none";
+    this.lastRejectReason = "none";
+    this.startedAt = null;
+    this.acquiredAt = null;
+  }
+
+  beginAcquisition(wall, mono) {
+    ({ wall } = this.now(wall, mono));
+    if (this.startedAt == null) this.startedAt = wall;
+  }
+
+  rejectReason(event) {
+    const labels = {
+      rejected: "invalid reading",
+      clock: "unrecognized clock",
+      backward: "timestamp went backward",
+      ahead: "timestamp ahead of clock",
+      "previous-day": "previous-day timestamp",
+      "old-incoming": "stale incoming reading",
+    };
+    return labels[event] || event;
   }
 
   // Mode changes never change confidence or reset age.
@@ -79,6 +99,7 @@ export class PositionEngine {
 
   receive(reading, wall, mono) {
     ({ wall, mono } = this.now(wall, mono));
+    if (this.startedAt == null) this.startedAt = wall;
     this.counts.received++;
     const t = reading?.timestamp;
     const c = reading?.coords || {};
@@ -87,6 +108,7 @@ export class PositionEngine {
     if (!valid || !fin(t)) {
       this.counts.rejected++;
       this.lastEvent = "rejected";
+      this.lastRejectReason = this.rejectReason("rejected");
       return this.snapshot(wall, mono);
     }
 
@@ -101,6 +123,7 @@ export class PositionEngine {
     if (!kind) {
       this.counts.rejected++;
       this.lastEvent = "clock";
+      this.lastRejectReason = this.rejectReason("clock");
       this.lastRaw = t;
       return this.snapshot(wall, mono);
     }
@@ -116,11 +139,13 @@ export class PositionEngine {
     if (this.lastAt !== null && read.at < this.lastAt) {
       this.counts.rejected++;
       this.lastEvent = "backward";
+      this.lastRejectReason = this.rejectReason("backward");
       return this.snapshot(wall, mono);
     }
     if (age < -AHEAD_MS) {
       this.counts.rejected++;
       this.lastEvent = "ahead";
+      this.lastRejectReason = this.rejectReason("ahead");
       return this.snapshot(wall, mono);
     }
 
@@ -129,6 +154,11 @@ export class PositionEngine {
     if (!incomingCurrent) {
       this.counts.staleIncoming++;
       this.lastEvent = read.previousDay ? "previous-day" : "old-incoming";
+      this.lastRejectReason = read.previousDay
+        ? this.rejectReason("previous-day")
+        : read.dayUncertain
+          ? "stale incoming reading; day uncertain"
+          : this.rejectReason("old-incoming");
       return this.snapshot(wall, mono);
     }
 
@@ -151,6 +181,7 @@ export class PositionEngine {
     this.locked = true;
     this.counts.accepted++;
     this.lastEvent = "accepted";
+    if (this.acquiredAt == null) this.acquiredAt = wall;
     return this.snapshot(wall, mono);
   }
 
@@ -178,6 +209,8 @@ export class PositionEngine {
         speed: null,
         motion: "unknown",
         lastEvent: this.lastEvent,
+        lastRejectReason: this.lastRejectReason,
+        acquisitionMs: this.acquisitionMs(wall),
         counts: { ...this.counts },
         uiMode: this.mode,
       };
@@ -220,10 +253,19 @@ export class PositionEngine {
       speed,
       motion,
       lastEvent: this.lastEvent,
+      lastRejectReason: this.lastRejectReason,
+      acquisitionMs: this.acquisitionMs(wall),
       counts: { ...this.counts },
       uiMode: this.mode,
       lastReliable: this.lastReliable?.pair || null,
     };
+  }
+
+  acquisitionMs(wall) {
+    if (this.startedAt == null) return null;
+    if (this.acquiredAt != null) return Math.max(0, this.acquiredAt - this.startedAt);
+    ({ wall } = this.now(wall));
+    return Math.max(0, wall - this.startedAt);
   }
 }
 

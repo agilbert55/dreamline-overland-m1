@@ -15,6 +15,7 @@ body.prepare h2 { font-size: 20px; margin: 20px 0 8px; }
 body.prepare table { width: 100%; border-collapse: collapse; margin: 8px 0 16px; background: #fff; }
 body.prepare th, body.prepare td { border: 1px solid #c5d0c8; padding: 8px 10px; text-align: left; vertical-align: top; }
 body.prepare th { background: #eef4ea; }
+body.prepare progress { width: 100%; height: 16px; margin: 8px 0; }
 .kicker { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: #5c6b62; font-weight: 700; }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0; }
 button, .btn, select {
@@ -57,6 +58,11 @@ button, .btn, select {
 }
 .status-line { top: 168px; }
 .source-note { top: 204px; font-weight: 600; }
+.pos-diag {
+  position: absolute; left: 16px; right: 16px; top: 240px;
+  color: #1b2420; font-weight: 600; font-size: 13px;
+  background: rgba(255,252,246,0.88); border-radius: 10px; padding: 6px 10px;
+}
 .controls {
   position: absolute; left: 12px; right: 12px; bottom: 36px;
   display: flex; flex-wrap: wrap; gap: 8px; pointer-events: auto;
@@ -78,7 +84,7 @@ button, .btn, select {
 .hold-ring { position: absolute; width: 34px; height: 34px; border-radius: 50%; border: 3px solid #8a5a12; }
 .stopped { width: 22px; height: 22px; border-radius: 50%; background: #1d6fe0; border: 3px solid white; box-shadow: 0 0 0 2px #0d2d5c; }
 body.night { background: #121816; }
-body.night .panel, body.night .compass, body.night .status-line, body.night .source-note {
+body.night .panel, body.night .compass, body.night .status-line, body.night .source-note, body.night .pos-diag {
   background: rgba(18, 24, 22, 0.92); color: #f3f6f2;
 }
 body.night .kicker, body.night .sub { color: #c5d0c8; }
@@ -90,6 +96,7 @@ body.night .chevron { border-bottom-color: #7eb6ff; }
   .banner, .sim, .compass { top: 96px; }
   .status-line { top: 142px; }
   .source-note { top: 176px; }
+  .pos-diag { top: 210px; }
   .controls { bottom: 28px; gap: 6px; }
   .controls button, .controls select { min-height: 48px; padding: 0 12px; }
 }

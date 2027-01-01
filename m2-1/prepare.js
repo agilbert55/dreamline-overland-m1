@@ -1,8 +1,8 @@
-import { cacheNames, installPack, loadActiveManifest, openStoredPack, PACK_LIMITS } from "./js/pack.js";
-import { formatBytes, readStorageEstimate } from "./js/storage.js";
+import { installPack, loadActiveManifest, openStoredPack, PACK_LIMITS } from "./js/pack.js";
+import { cacheByteTotal, formatBytes, formatMs, formatThroughput, listCaches, otherOriginBytes, readStorageEstimate } from "./js/storage.js";
+import { BUILD_ID } from "./js/build.js";
 
 const root = new URL("./", location.href).href;
-const names = cacheNames(root);
 const el = (id) => document.getElementById(id);
 const put = (id, text, cls) => {
   el(id).textContent = text;
@@ -11,9 +11,20 @@ const put = (id, text, cls) => {
 
 const prep = {
   readings: [],
+  caches: [],
+  timing: null,
   pack: null,
 };
 window.__m21prep = prep;
+
+const READING_ORDER = [
+  "before prepare",
+  "during staging",
+  "after activation",
+  "after cleanup",
+  "delayed",
+  "later launch",
+];
 
 function renderReadings() {
   const body = el("storageRows");
@@ -28,6 +39,82 @@ function renderReadings() {
   }).join("");
 }
 
+function renderCaches() {
+  const body = el("cacheRows");
+  const note = el("cacheCompare");
+  if (!prep.caches.length) {
+    body.innerHTML = "<tr><td colspan=\"3\">No caches listed yet.</td></tr>";
+    if (note) note.textContent = "Response body bytes appear after Ready, on demand, or on a later launch.";
+    return;
+  }
+  body.innerHTML = prep.caches.map((row) => (
+    "<tr><td>" + row.short + "</td><td>" + row.keys + "</td><td>" + formatBytes(row.bytes) + "</td></tr>"
+  )).join("");
+  const listed = cacheByteTotal(prep.caches);
+  const latest = prep.readings[prep.readings.length - 1];
+  const other = latest?.available ? otherOriginBytes(latest.usage, listed) : null;
+  if (note) {
+    note.textContent =
+      "Response body bytes " + formatBytes(listed) +
+      (latest?.available ? ". Latest origin estimate " + formatBytes(latest.usage) : "") +
+      (other == null ? "." : ". Difference " + formatBytes(other) + " is other origin storage or estimate lag, not pack size.") +
+      " Physical storage is not measured.";
+  }
+}
+
+function renderTiming() {
+  const body = el("timingRows");
+  const timing = prep.timing;
+  if (!timing) {
+    body.innerHTML = "<tr><td colspan=\"2\">No prepare timing yet.</td></tr>";
+    el("timingSummary").textContent = "Elapsed time, throughput, and progress appear during prepare.";
+    return;
+  }
+  const rows = [
+    ["resource install", timing.resourceInstallMs],
+    ["previous pack check", timing.previousMs],
+    ["manifest", timing.manifestMs],
+    ["pack download", timing.packDownloadMs],
+    ["verify", timing.verifyMs],
+    ["staging", timing.stagingMs],
+    ["activation", timing.activationMs],
+    ["cleanup", timing.cleanupMs],
+    ["total", timing.totalMs],
+  ];
+  body.innerHTML = rows.map(([stage, ms]) => (
+    "<tr><td>" + stage + "</td><td>" + formatMs(ms) + "</td></tr>"
+  )).join("");
+  const throughput = formatThroughput(timing.throughputBps);
+  el("timingSummary").textContent =
+    "Total " + formatMs(timing.totalMs) + ". Pack download throughput " + throughput +
+    ". Verify and keep-previous recovery stay in place.";
+}
+
+function renderProgress(info) {
+  const bar = el("progress");
+  const text = el("progressText");
+  if (!info) {
+    bar.value = 0;
+    text.textContent = "Progress appears during prepare.";
+    return;
+  }
+  const total = Number(info.total) || 0;
+  const done = Number(info.done) || 0;
+  bar.max = total > 0 ? total : 1;
+  bar.value = total > 0 ? Math.min(done, total) : 0;
+  text.textContent = info.message || "Preparing…";
+}
+
+async function recordCaches() {
+  try {
+    prep.caches = await listCaches();
+  } catch {
+    prep.caches = [];
+  }
+  renderCaches();
+  return prep.caches;
+}
+
 async function recordStage(stage) {
   let reading;
   try {
@@ -37,8 +124,7 @@ async function recordStage(stage) {
   }
   const row = { stage, ...reading, at: Date.now() };
   prep.readings = prep.readings.filter((item) => item.stage !== stage).concat(row);
-  const order = ["before prepare", "during staging", "after activation", "after cleanup"];
-  prep.readings.sort((a, b) => order.indexOf(a.stage) - order.indexOf(b.stage));
+  prep.readings.sort((a, b) => READING_ORDER.indexOf(a.stage) - READING_ORDER.indexOf(b.stage));
   renderReadings();
   return row;
 }
@@ -86,33 +172,69 @@ async function refreshStatus() {
     put("status", meta ? "A previous pack record exists, but verification failed. Prepare again while connected." : "Prepare while connected. Ready appears only after every file verifies.", "warn");
     el("open").hidden = true;
   }
+  return stored;
+}
+
+function scheduleDelayedReading() {
+  setTimeout(async () => {
+    await recordStage("delayed");
+    await recordCaches();
+  }, 1500);
 }
 
 async function prepare(interrupt) {
   el("prepare").disabled = true;
   el("interrupt").disabled = true;
   prep.readings = [];
+  prep.timing = null;
   renderReadings();
+  renderTiming();
+  renderProgress(null);
+  const started = performance.now();
+  const timing = {
+    resourceInstallMs: 0,
+    previousMs: 0,
+    manifestMs: 0,
+    packDownloadMs: 0,
+    verifyMs: 0,
+    stagingMs: 0,
+    activationMs: 0,
+    cleanupMs: 0,
+    totalMs: 0,
+    packBytes: 0,
+    throughputBps: 0,
+  };
   try {
     await recordStage("before prepare");
     put("status", "Saving the app for later reopen…", "warn");
+    renderProgress({ message: "Saving the app for later reopen…", done: 0, total: 1 });
+    const resourceStart = performance.now();
     await registerWorker();
+    timing.resourceInstallMs = performance.now() - resourceStart;
     const result = await installPack({
       root,
       manifestUrl: "./packs/huntington-beach/manifest.json",
       packUrl: "./packs/huntington-beach/pack.bin",
       interruptAfterBytes: interrupt ? 4096 : 0,
-      onProgress: (t) => put("status", t, "warn"),
+      onProgress: (info) => {
+        if (typeof info === "string") {
+          put("status", info, "warn");
+          renderProgress({ message: info, done: 0, total: 1 });
+          return;
+        }
+        put("status", info.message, "warn");
+        renderProgress(info);
+      },
       onStage: async (stage) => {
         if (stage === "staging") await recordStage("during staging");
         if (stage === "activated") await recordStage("after activation");
-        if (stage === "cleanup") {
-          await recordStage("after cleanup");
-          await new Promise((resolve) => setTimeout(resolve, 1500));
-          await recordStage("after cleanup");
-        }
+        if (stage === "cleanup") await recordStage("after cleanup");
       },
     });
+    Object.assign(timing, result.timing || {}, { resourceInstallMs: timing.resourceInstallMs });
+    timing.totalMs = performance.now() - started;
+    prep.timing = timing;
+    renderTiming();
     if (!result.ready) {
       const keep = result.keptPrevious ? " The previous package is still stored." : "";
       put("status", "Not ready. " + result.error + "." + keep, "warn");
@@ -121,9 +243,14 @@ async function prepare(interrupt) {
     }
     const files = result.meta?.files ?? result.manifest?.counts?.files;
     put("status", "Ready. " + files + " files verified. Bookmark field.html in this browser.", "good");
+    renderProgress({ message: "Ready. " + files + " files verified.", done: 1, total: 1 });
     el("open").hidden = false;
     el("prepare").textContent = "Update pack";
+    scheduleDelayedReading();
   } catch (err) {
+    timing.totalMs = performance.now() - started;
+    prep.timing = timing;
+    renderTiming();
     put("status", String(err.message || err), "warn");
   } finally {
     el("prepare").disabled = false;
@@ -133,6 +260,14 @@ async function prepare(interrupt) {
 
 el("prepare").onclick = () => prepare(false);
 el("interrupt").onclick = () => prepare(true);
+el("readCaches").onclick = () => recordCaches();
+el("buildId").textContent = "Dreamline Overland · M2.1 candidate · " + BUILD_ID;
 showPackFacts();
 recordStage("before prepare");
-refreshStatus();
+renderTiming();
+refreshStatus().then(async (stored) => {
+  if (stored?.ok) {
+    await recordStage("later launch");
+    await recordCaches();
+  }
+});

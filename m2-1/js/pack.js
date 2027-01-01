@@ -20,7 +20,7 @@ export async function sha256(buf) {
 
 export function cacheNames(root) {
   return {
-    shell: "dreamline-m21-shell-v4:" + root,
+    shell: "dreamline-m21-shell-v7:" + root,
     active: "dreamline-m21-pack-active:" + root,
     slotA: "dreamline-m21-pack-a:" + root,
     slotB: "dreamline-m21-pack-b:" + root,
@@ -46,7 +46,49 @@ function otherSlot(slot) {
   return slot === "a" ? "b" : "a";
 }
 
-export async function verifyPack(packBuf, manifest) {
+export async function mapLimit(items, limit, fn) {
+  const list = [...items];
+  const out = new Array(list.length);
+  let next = 0;
+  async function worker() {
+    while (next < list.length) {
+      const idx = next++;
+      out[idx] = await fn(list[idx], idx);
+    }
+  }
+  const n = Math.max(1, Math.min(limit, list.length || 1));
+  await Promise.all(Array.from({ length: n }, worker));
+  return out;
+}
+
+function nowMs() {
+  return typeof performance !== "undefined" ? performance.now() : Date.now();
+}
+
+export function emptyTiming() {
+  return {
+    previousMs: 0,
+    manifestMs: 0,
+    packDownloadMs: 0,
+    verifyMs: 0,
+    stagingMs: 0,
+    activationMs: 0,
+    cleanupMs: 0,
+    totalMs: 0,
+    packBytes: 0,
+    throughputBps: 0,
+  };
+}
+
+function finishTiming(timing, started) {
+  timing.totalMs = Math.max(0, nowMs() - started);
+  if (timing.packDownloadMs > 0 && timing.packBytes > 0) {
+    timing.throughputBps = timing.packBytes / (timing.packDownloadMs / 1000);
+  }
+  return timing;
+}
+
+export async function verifyPack(packBuf, manifest, onProgress) {
   if (!manifest || manifest.version !== 1 || !manifest.assets) {
     return { ok: false, reason: "Manifest missing or unsupported" };
   }
@@ -59,17 +101,31 @@ export async function verifyPack(packBuf, manifest) {
   const names = Object.keys(manifest.assets);
   if (!names.length) return { ok: false, reason: "Manifest lists no files" };
   const files = new Map();
-  for (const name of names) {
+  let failed = null;
+  let done = 0;
+  await mapLimit(names, PACK_LIMITS.concurrency, async (name) => {
+    if (failed) return;
     const [offset, length, hash] = manifest.assets[name];
     if (offset + length > packBuf.byteLength) {
-      return { ok: false, reason: "File " + name + " extends past the pack" };
+      failed = "File " + name + " extends past the pack";
+      return;
     }
     const slice = packBuf.slice(offset, offset + length);
     if ((await sha256(slice)) !== hash) {
-      return { ok: false, reason: "File " + name + " failed its checksum" };
+      failed = "File " + name + " failed its checksum";
+      return;
     }
     files.set(name, slice);
-  }
+    done++;
+    onProgress?.({
+      stage: "verify",
+      message: "Verifying every file… " + done + "/" + names.length,
+      done,
+      total: names.length,
+    });
+  });
+  if (failed) return { ok: false, reason: failed };
+  if (files.size !== names.length) return { ok: false, reason: "Pack file verification was incomplete" };
   return { ok: true, files, names };
 }
 
@@ -79,40 +135,108 @@ async function readCacheFile(cache, url) {
   return hit.arrayBuffer();
 }
 
-export async function verifyStoredPack(cache, root, manifest) {
+export async function verifyStoredPack(cache, root, manifest, onProgress) {
+  const entries = Object.entries(manifest.assets);
   const missing = [];
   const files = new Map();
-  for (const [name, [, , hash]] of Object.entries(manifest.assets)) {
+  let done = 0;
+  await mapLimit(entries, PACK_LIMITS.concurrency, async ([name, [, , hash]]) => {
     const buf = await readCacheFile(cache, assetUrl(root, name));
     if (!buf || (await sha256(buf)) !== hash) missing.push(name);
     else files.set(name, buf);
-  }
+    done++;
+    onProgress?.({
+      stage: "verify-stored",
+      message: "Verifying stored files… " + done + "/" + entries.length,
+      done,
+      total: entries.length,
+    });
+  });
   if (missing.length) {
     return { ok: false, reason: missing.length + " stored files missing or damaged", missing };
   }
   return { ok: true, files };
 }
 
-export async function storeVerifiedPack(cache, root, files) {
-  for (const [name, buf] of files) {
+export async function storeVerifiedPack(cache, root, files, onProgress) {
+  const entries = [...files];
+  let done = 0;
+  await mapLimit(entries, PACK_LIMITS.concurrency, async ([name, buf]) => {
     await cache.put(assetUrl(root, name), new Response(buf.slice(0)));
+    done++;
+    onProgress?.({
+      stage: "store",
+      message: "Storing files… " + done + "/" + entries.length,
+      done,
+      total: entries.length,
+    });
+  });
+}
+
+async function readPackBody(packRes, onProgress) {
+  const totalHeader = packRes.headers && typeof packRes.headers.get === "function"
+    ? Number(packRes.headers.get("content-length"))
+    : NaN;
+  const total = Number.isFinite(totalHeader) && totalHeader > 0 ? totalHeader : 0;
+  if (packRes.body && typeof packRes.body.getReader === "function") {
+    const reader = packRes.body.getReader();
+    const chunks = [];
+    let received = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      received += value.byteLength;
+      onProgress?.({
+        stage: "download",
+        message: "Downloading Huntington Beach pack… " + received + (total ? "/" + total : "") + " bytes",
+        done: received,
+        total: total || received,
+        bytes: received,
+      });
+    }
+    const out = new Uint8Array(received);
+    let offset = 0;
+    for (const chunk of chunks) {
+      out.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return out.buffer;
   }
+  const packBuf = await packRes.arrayBuffer();
+  onProgress?.({
+    stage: "download",
+    message: "Downloading Huntington Beach pack… " + packBuf.byteLength + " bytes",
+    done: packBuf.byteLength,
+    total: packBuf.byteLength,
+    bytes: packBuf.byteLength,
+  });
+  return packBuf;
 }
 
 export async function downloadPack({ manifestUrl, packUrl, fetchImpl = fetch, onProgress, signal }) {
+  const timing = emptyTiming();
+  const manStart = nowMs();
   const manRes = await fetchImpl(manifestUrl, { cache: "no-store", signal });
   if (!manRes.ok) throw new Error("Manifest download failed");
   const manifest = await manRes.json();
+  timing.manifestMs = nowMs() - manStart;
   if (manifest.counts?.tiles > PACK_LIMITS.maxTiles) throw new Error("Pack exceeds the tile limit");
   if (manifest.bytes > PACK_LIMITS.maxBytes) throw new Error("Pack exceeds the 50,000,000 byte limit");
-  onProgress?.("Downloading Huntington Beach pack…");
+  onProgress?.({ stage: "download", message: "Downloading Huntington Beach pack…", done: 0, total: manifest.bytes || 0 });
+  const packStart = nowMs();
   const packRes = await fetchImpl(packUrl, { cache: "no-store", signal });
   if (!packRes.ok) throw new Error("Pack download failed");
-  const packBuf = await packRes.arrayBuffer();
-  onProgress?.("Verifying every file…");
-  const verified = await verifyPack(packBuf, manifest);
+  const packBuf = await readPackBody(packRes, onProgress);
+  timing.packDownloadMs = nowMs() - packStart;
+  timing.packBytes = packBuf.byteLength;
+  if (timing.packDownloadMs > 0) timing.throughputBps = timing.packBytes / (timing.packDownloadMs / 1000);
+  onProgress?.({ stage: "verify", message: "Verifying every file…", done: 0, total: Object.keys(manifest.assets || {}).length });
+  const verifyStart = nowMs();
+  const verified = await verifyPack(packBuf, manifest, onProgress);
+  timing.verifyMs = nowMs() - verifyStart;
   if (!verified.ok) throw new Error(verified.reason);
-  return { manifest, packBuf, files: verified.files };
+  return { manifest, packBuf, files: verified.files, timing };
 }
 
 async function readManifest(cache, root) {
@@ -157,9 +281,25 @@ async function observeStage(onStage, stage) {
   try { await onStage(stage); } catch {}
 }
 
+async function cacheHas(cachesImpl, name) {
+  if (!cachesImpl) return false;
+  if (typeof cachesImpl.has === "function") return cachesImpl.has(name);
+  if (cachesImpl.stores instanceof Map) return cachesImpl.stores.has(name);
+  try {
+    await cachesImpl.open(name);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function currentRecord(root, cachesImpl, storage) {
   const pointer = readPointer(storage, root);
   if (pointer) return openSlot(root, cachesImpl, pointer);
+  const names = cacheNames(root);
+  if (!(await cacheHas(cachesImpl, names.active))) {
+    return { ok: false, reason: "No stored Huntington Beach pack" };
+  }
   const legacy = await openSlot(root, cachesImpl, null);
   if (legacy.ok || legacy.manifest) return legacy;
   return { ok: false, reason: "No stored Huntington Beach pack" };
@@ -174,6 +314,14 @@ async function inactiveSlot(root, cachesImpl, storage) {
 
 async function clearCache(cachesImpl, name) {
   await cachesImpl.delete(name);
+}
+
+async function deleteEmptyLegacy(cachesImpl, root) {
+  const names = cacheNames(root);
+  if (!(await cacheHas(cachesImpl, names.active))) return;
+  const cache = await cachesImpl.open(names.active);
+  const keys = await cache.keys();
+  if (!keys.length) await cachesImpl.delete(names.active);
 }
 
 function failIf(failAt, stage) {
@@ -194,13 +342,18 @@ export async function installPack({
   onStage,
 }) {
   const names = cacheNames(root);
+  const timing = emptyTiming();
+  const started = nowMs();
+  const prevStart = nowMs();
   const previousOpen = await currentRecord(root, cachesImpl, storage);
   const previous = previousOpen.ok ? previousOpen.manifest : await loadActiveManifest(root, cachesImpl, storage);
+  timing.previousMs = nowMs() - prevStart;
   const keep = (error) => ({
     ready: false,
     keptPrevious: !!previousOpen.ok,
     previous,
     error,
+    timing: finishTiming(timing, started),
   });
   let incomingSlot = null;
 
@@ -218,6 +371,11 @@ export async function installPack({
       if (!verified.ok) throw new Error("Interrupted download: " + verified.reason);
     }
     downloaded = await downloadPack({ manifestUrl, packUrl, fetchImpl, onProgress, signal });
+    timing.manifestMs = downloaded.timing.manifestMs;
+    timing.packDownloadMs = downloaded.timing.packDownloadMs;
+    timing.verifyMs = downloaded.timing.verifyMs;
+    timing.packBytes = downloaded.timing.packBytes;
+    timing.throughputBps = downloaded.timing.throughputBps;
   } catch (err) {
     await cachesImpl.delete(names.staging);
     return keep(String(err.message || err));
@@ -225,27 +383,32 @@ export async function installPack({
 
   try {
     failIf(failAt, "staging-write");
+    const stagingStart = nowMs();
     await clearCache(cachesImpl, names.staging);
     const staging = await cachesImpl.open(names.staging);
-    await storeVerifiedPack(staging, root, downloaded.files);
+    onProgress?.({ stage: "staging", message: "Writing staging pack…", done: 0, total: downloaded.files.size });
+    await storeVerifiedPack(staging, root, downloaded.files, onProgress);
     await staging.put(root + "asset/manifest.json", new Response(JSON.stringify(downloaded.manifest), {
       headers: { "Content-Type": "application/json" },
     }));
     failIf(failAt, "staging-verify");
-    const staged = await verifyStoredPack(staging, root, downloaded.manifest);
+    const staged = await verifyStoredPack(staging, root, downloaded.manifest, onProgress);
+    timing.stagingMs = nowMs() - stagingStart;
     if (!staged.ok) {
       await cachesImpl.delete(names.staging);
       return keep(staged.reason);
     }
     await observeStage(onStage, "staging");
 
+    const activationStart = nowMs();
     const slot = await inactiveSlot(root, cachesImpl, storage);
     incomingSlot = slot;
     const slotName = slotCacheName(root, slot);
     failIf(failAt, "slot-write");
     await clearCache(cachesImpl, slotName);
     const incoming = await cachesImpl.open(slotName);
-    await storeVerifiedPack(incoming, root, staged.files);
+    onProgress?.({ stage: "activation", message: "Writing the active pack…", done: 0, total: staged.files.size });
+    await storeVerifiedPack(incoming, root, staged.files, onProgress);
     await incoming.put(root + "asset/manifest.json", new Response(JSON.stringify(downloaded.manifest), {
       headers: { "Content-Type": "application/json" },
     }));
@@ -260,8 +423,10 @@ export async function installPack({
     failIf(failAt, "before-activate");
     storage.setItem(names.slotKey, slot);
     failIf(failAt, "after-activate");
+    timing.activationMs = nowMs() - activationStart;
     await observeStage(onStage, "activated");
 
+    const cleanupStart = nowMs();
     const meta = packMeta(downloaded.manifest, slot);
     try { storage.setItem(names.metaKey, JSON.stringify(meta)); } catch {}
     try { await cachesImpl.delete(names.staging); } catch {}
@@ -272,9 +437,11 @@ export async function installPack({
       if (previousOpen.ok && !previousOpen.slot) {
         await cachesImpl.delete(names.active);
       }
+      await deleteEmptyLegacy(cachesImpl, root);
     } catch {}
+    timing.cleanupMs = nowMs() - cleanupStart;
     await observeStage(onStage, "cleanup");
-    return { ready: true, keptPrevious: false, manifest: downloaded.manifest, meta };
+    return { ready: true, keptPrevious: false, manifest: downloaded.manifest, meta, timing: finishTiming(timing, started) };
   } catch (err) {
     try { await cachesImpl.delete(names.staging); } catch {}
     const pointer = readPointer(storage, root);
@@ -285,7 +452,7 @@ export async function installPack({
         try { meta = JSON.parse(storage.getItem(names.metaKey) || "null"); } catch { meta = null; }
         if (!meta || !Number.isFinite(meta.files)) meta = packMeta(committed.manifest, incomingSlot);
         try { storage.setItem(names.metaKey, JSON.stringify(meta)); } catch {}
-        return { ready: true, keptPrevious: false, manifest: committed.manifest, meta };
+        return { ready: true, keptPrevious: false, manifest: committed.manifest, meta, timing: finishTiming(timing, started) };
       }
     }
     if (incomingSlot && pointer !== incomingSlot) {
