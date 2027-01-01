@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Dreamline Overland M2.1 · Prepare</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body class="prepare">
+  <main>
+    <p class="kicker">Dreamline Overland · M2.1 candidate</p>
+    <h1>Prepare the Huntington Beach map</h1>
+    <p>This page stores a public Huntington Beach pack in this browser. Ready appears only after every file verifies. A failed update keeps the previous package. M1 diagnostics and the Concept C prototype are separate.</p>
+    <p id="packFacts" class="note">Loading pack facts…</p>
+    <p class="note">Pack prep limits: at most 3,000 tiles and 50,000,000 bytes (50 MB). 50 MiB is 52,428,800 bytes and is only a comparison. The current pack is inside both caps. An update needs room for the previous pack, the incoming slot, and staging.</p>
+    <div class="actions">
+      <button class="primary" id="prepare" type="button">Prepare pack</button>
+      <button id="interrupt" type="button">Simulate interrupted update</button>
+      <a class="btn primary" id="open" href="./field.html" hidden>Open field map</a>
+    </div>
+    <p id="status" class="warn" role="status">Prepare while connected.</p>
+    <section class="storage" aria-label="Storage estimate">
+      <h2>Storage readings</h2>
+      <p class="note">Used and quota come from <code>navigator.storage.estimate()</code>. Quota is an estimate, not a filled-disk measurement. This page does not request persistence and does not fill storage.</p>
+      <table>
+        <thead>
+          <tr><th>Stage</th><th>Used</th><th>Quota estimate</th></tr>
+        </thead>
+        <tbody id="storageRows">
+          <tr><td colspan="3">No reading yet.</td></tr>
+        </tbody>
+      </table>
+    </section>
+    <p class="note">Bookmark <code>field.html</code> after Ready. After preparation, the field map draws from storage. M1 diagnostics and the Concept C prototype are separate. Home-browser results are not Cybertruck proof.</p>
+    <p class="note">OpenFreeMap © OpenMapTiles © OpenStreetMap. MapLibre BSD-3-Clause. <a href="NOTICES.txt">Licenses</a></p>
+  </main>
+  <script type="module" src="prepare.js"></script>
+</body>
+</html>
