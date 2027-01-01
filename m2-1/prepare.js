@@ -1,8 +1,9 @@
-import { installPack, loadActiveManifest, openStoredPack, PACK_LIMITS } from "./js/pack.js";
+import { cacheNames, installPack, loadActiveManifest, openStoredPack, PACK_LIMITS } from "./js/pack.js";
 import { cacheByteTotal, formatBytes, formatMs, formatThroughput, listCaches, otherOriginBytes, readStorageEstimate } from "./js/storage.js";
 import { BUILD_ID } from "./js/build.js";
 
 const root = new URL("./", location.href).href;
+const timingKey = cacheNames(root).timingKey;
 const el = (id) => document.getElementById(id);
 const put = (id, text, cls) => {
   el(id).textContent = text;
@@ -13,6 +14,8 @@ const prep = {
   readings: [],
   caches: [],
   timing: null,
+  lastCheck: null,
+  lastDownload: null,
   pack: null,
 };
 window.__m21prep = prep;
@@ -62,15 +65,8 @@ function renderCaches() {
   }
 }
 
-function renderTiming() {
-  const body = el("timingRows");
-  const timing = prep.timing;
-  if (!timing) {
-    body.innerHTML = "<tr><td colspan=\"2\">No prepare timing yet.</td></tr>";
-    el("timingSummary").textContent = "Elapsed time, throughput, and progress appear during prepare.";
-    return;
-  }
-  const rows = [
+function timingRows(timing) {
+  return [
     ["resource install", timing.resourceInstallMs],
     ["previous pack check", timing.previousMs],
     ["manifest", timing.manifestMs],
@@ -81,13 +77,92 @@ function renderTiming() {
     ["cleanup", timing.cleanupMs],
     ["total", timing.totalMs],
   ];
-  body.innerHTML = rows.map(([stage, ms]) => (
+}
+
+function renderTimingTable(body, timing, emptyText) {
+  if (!timing) {
+    body.innerHTML = "<tr><td colspan=\"2\">" + emptyText + "</td></tr>";
+    return;
+  }
+  body.innerHTML = timingRows(timing).map(([stage, ms]) => (
     "<tr><td>" + stage + "</td><td>" + formatMs(ms) + "</td></tr>"
   )).join("");
-  const throughput = formatThroughput(timing.throughputBps);
-  el("timingSummary").textContent =
-    "Total " + formatMs(timing.totalMs) + ". Pack download throughput " + throughput +
-    ". Verify and keep-previous recovery stay in place.";
+}
+
+function outcomeText(record) {
+  if (!record) return "unknown";
+  if (record.outcome) return record.outcome;
+  if (record.updateUnknown) return "update availability unknown";
+  if (record.reused) return "reused verified stored pack";
+  if (record.downloaded) return "downloaded pack";
+  if (record.ready === false) return "failed";
+  return "prepare";
+}
+
+function renderTiming() {
+  const body = el("timingRows");
+  const timing = prep.timing || prep.lastCheck;
+  renderTimingTable(body, timing, "No prepare timing yet.");
+  if (!timing) {
+    el("timingSummary").textContent = "Elapsed time, throughput, and progress appear during prepare. A later launch keeps the last update check and the last pack download.";
+  } else {
+    const check = prep.lastCheck || timing;
+    const throughput = formatThroughput(timing.throughputBps);
+    el("timingSummary").textContent =
+      "Last update check, build " + (check.build || BUILD_ID) +
+      ", " + outcomeText(check) +
+      ". Total " + formatMs(timing.totalMs) +
+      ". Pack download throughput " + throughput +
+      ". Verify and keep-previous recovery stay in place.";
+  }
+  const download = prep.lastDownload;
+  const downloadNote = el("lastDownloadSummary");
+  const downloadTable = el("lastDownloadTable");
+  if (!download) {
+    if (downloadNote) downloadNote.hidden = true;
+    if (downloadTable) downloadTable.hidden = true;
+    return;
+  }
+  if (downloadNote) {
+    downloadNote.hidden = false;
+    downloadNote.textContent =
+      "Last pack download, build " + (download.build || BUILD_ID) +
+      ", " + outcomeText(download) +
+      ". Total " + formatMs(download.totalMs) +
+      ". Pack download " + formatMs(download.packDownloadMs) +
+      ", " + formatBytes(download.packBytes) +
+      ", verify " + formatMs(download.verifyMs) + ".";
+  }
+  if (downloadTable) downloadTable.hidden = false;
+  renderTimingTable(el("lastDownloadRows"), download, "No pack download measurement yet.");
+}
+
+function readTimingRecord() {
+  try {
+    return JSON.parse(localStorage.getItem(timingKey) || "null");
+  } catch {
+    return null;
+  }
+}
+
+function saveTimingRecord(check, download) {
+  const record = {
+    build: BUILD_ID,
+    lastCheck: check,
+    lastDownload: download || null,
+  };
+  try { localStorage.setItem(timingKey, JSON.stringify(record)); } catch {}
+  prep.lastCheck = check;
+  prep.lastDownload = download || null;
+}
+
+function restoreTiming() {
+  const record = readTimingRecord();
+  if (!record) return;
+  prep.lastCheck = record.lastCheck || null;
+  prep.lastDownload = record.lastDownload || null;
+  prep.timing = prep.lastCheck;
+  renderTiming();
 }
 
 function renderProgress(info) {
@@ -162,14 +237,19 @@ async function registerWorker() {
 }
 
 async function refreshStatus() {
-  const stored = await openStoredPack(root);
+  let stored;
+  try {
+    stored = await openStoredPack(root);
+  } catch (err) {
+    stored = { ok: false, reason: String(err.message || err), damaged: true };
+  }
   if (stored.ok) {
     put("status", "Ready. " + stored.manifest.counts.files + " files verified. Bookmark the field page.", "good");
     el("open").hidden = false;
     el("prepare").textContent = "Update pack";
   } else {
     const meta = await loadActiveManifest(root);
-    put("status", meta ? "A previous pack record exists, but verification failed. Prepare again while connected." : "Prepare while connected. Ready appears only after every file verifies.", "warn");
+    put("status", meta || stored.damaged ? "A previous pack record exists, but verification failed. Prepare again while connected." : "Prepare while connected. Ready appears only after every file verifies.", "warn");
     el("open").hidden = true;
   }
   return stored;
@@ -233,7 +313,22 @@ async function prepare(interrupt) {
     });
     Object.assign(timing, result.timing || {}, { resourceInstallMs: timing.resourceInstallMs });
     timing.totalMs = performance.now() - started;
-    prep.timing = timing;
+    const check = {
+      ...timing,
+      build: BUILD_ID,
+      ready: !!result.ready,
+      reused: !!result.reused,
+      downloaded: !!result.downloaded,
+      updateUnknown: !!result.updateUnknown,
+      outcome: !result.ready ? (interrupt ? "interrupted" : "failed")
+        : result.updateUnknown ? "update availability unknown"
+        : result.reused ? "reused verified stored pack"
+        : "downloaded pack",
+      at: Date.now(),
+    };
+    const download = result.downloaded ? check : (prep.lastDownload || readTimingRecord()?.lastDownload || null);
+    saveTimingRecord(check, download);
+    prep.timing = check;
     renderTiming();
     if (!result.ready) {
       const keep = result.keptPrevious ? " The previous package is still stored." : "";
@@ -242,7 +337,12 @@ async function prepare(interrupt) {
       return;
     }
     const files = result.meta?.files ?? result.manifest?.counts?.files;
-    put("status", "Ready. " + files + " files verified. Bookmark field.html in this browser.", "good");
+    let status = "Ready. " + files + " files verified.";
+    if (result.updateUnknown) status += " Update availability could not be determined.";
+    else if (result.remoteRejected) status += " " + result.message;
+    else if (result.reused) status += " Stored pack already matches. No pack download.";
+    else status += " Bookmark field.html in this browser.";
+    put("status", status, "good");
     renderProgress({ message: "Ready. " + files + " files verified.", done: 1, total: 1 });
     el("open").hidden = false;
     el("prepare").textContent = "Update pack";
@@ -264,10 +364,17 @@ el("readCaches").onclick = () => recordCaches();
 el("buildId").textContent = "Dreamline Overland · M2.1 candidate · " + BUILD_ID;
 showPackFacts();
 recordStage("before prepare");
+restoreTiming();
 renderTiming();
+el("prepare").disabled = true;
+el("interrupt").disabled = true;
 refreshStatus().then(async (stored) => {
   if (stored?.ok) {
     await recordStage("later launch");
     await recordCaches();
+    restoreTiming();
   }
+}).finally(() => {
+  el("prepare").disabled = false;
+  el("interrupt").disabled = false;
 });
