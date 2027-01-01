@@ -1,0 +1,8 @@
+DREAMLINE OVERLAND M1.5 SAMPLE
+Known contents for parked file-picker checks.
+Harmless. Do not replace with a private route.
+Windows prep: copy this file to the phone or a spare USB stick.
+Do not use the TeslaCam drive.
+....
+M15-RANGE-CHECK
+end of sample.
