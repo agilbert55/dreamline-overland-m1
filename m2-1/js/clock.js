@@ -37,16 +37,19 @@ export function guessKind(t, wall, known) {
 export function interpret(t, wall, kind, prior) {
   if (kind !== 4) {
     const at = t * SCALE[kind];
-    return { at, previousDay: at < dayStart(wall) };
+    return { at, previousDay: at < dayStart(wall), dayUncertain: false };
   }
   const ms = t / 1000;
   const today = onDay(wall, ms);
   if (prior && prior.kind === 4 && fin(prior.lastAt) && prior.lastAt < dayStart(wall)) {
     const d = ms - prior.lastRaw / 1000;
-    if (d >= 0 && d <= 120000) return { at: onDay(prior.lastAt, ms), previousDay: true };
+    if (d >= 0 && d <= 120000) return { at: onDay(prior.lastAt, ms), previousDay: true, dayUncertain: false };
   }
-  if (today - wall > WRAP_MS) return { at: onDay(wall, ms, -1), previousDay: true };
-  return { at: today, previousDay: wall - today > 15000 };
+  if (today - wall > WRAP_MS) return { at: onDay(wall, ms, -1), previousDay: true, dayUncertain: false };
+  // Kind 4 is time of day only. Age above the 5 s incoming rule is stale.
+  // The 15 s M1.3 diagnostic must not mark that reading previous-day.
+  // A later same-looking clock time can still be an earlier day, so report uncertainty.
+  return { at: today, previousDay: false, dayUncertain: true };
 }
 
 export function readingAge(interpretedAt, wall) {

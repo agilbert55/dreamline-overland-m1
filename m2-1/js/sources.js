@@ -17,6 +17,7 @@ export class TruckSource {
     }
     this.stop();
     this.engine.setClock(() => ({ wall: Date.now(), mono: performance.now() }));
+    this.engine.beginAcquisition();
     this.watch = navigator.geolocation.watchPosition(
       (pos) => {
         if (this.canReceive && !this.canReceive()) return;

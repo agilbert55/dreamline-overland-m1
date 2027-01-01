@@ -44,6 +44,18 @@ export function fieldCoverage(view, lng, lat, packBounds) {
   return "inside";
 }
 
+// Banner wording. Unknown position must not claim the truck is outside the pack.
+export function coverBanner({ view, lng, lat, packBounds }) {
+  const hasPos = Number.isFinite(lng) && Number.isFinite(lat);
+  if (hasPos && positionCoverage(lng, lat, packBounds) === "outside") {
+    return { show: true, kind: "position-outside", text: "Outside saved map" };
+  }
+  if (view === "partial" || view === "outside") {
+    return { show: true, kind: "viewport", text: "View extends beyond saved map" };
+  }
+  return { show: false, kind: hasPos ? "inside" : "unknown", text: "" };
+}
+
 export function coverMask(bounds) {
   const [w, s, e, n] = bounds;
   return {

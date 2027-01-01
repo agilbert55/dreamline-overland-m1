@@ -9,7 +9,7 @@
 </head>
 <body class="prepare">
   <main>
-    <p class="kicker">Dreamline Overland · M2.1 candidate</p>
+    <p class="kicker" id="buildId">Dreamline Overland · M2.1 candidate</p>
     <h1>Prepare the Huntington Beach map</h1>
     <p>This page stores a public Huntington Beach pack in this browser. Ready appears only after every file verifies. A failed update keeps the previous package. M1 diagnostics and the Concept C prototype are separate.</p>
     <p id="packFacts" class="note">Loading pack facts…</p>
@@ -20,6 +20,20 @@
       <a class="btn primary" id="open" href="./field.html" hidden>Open field map</a>
     </div>
     <p id="status" class="warn" role="status">Prepare while connected.</p>
+    <section class="timing" aria-label="Prepare timing">
+      <h2>Prepare timing</h2>
+      <p id="timingSummary" class="note">Elapsed time, throughput, and progress appear during prepare.</p>
+      <progress id="progress" max="1" value="0"></progress>
+      <p id="progressText" class="note">Progress appears during prepare.</p>
+      <table>
+        <thead>
+          <tr><th>Stage</th><th>Elapsed</th></tr>
+        </thead>
+        <tbody id="timingRows">
+          <tr><td colspan="2">No prepare timing yet.</td></tr>
+        </tbody>
+      </table>
+    </section>
     <section class="storage" aria-label="Storage estimate">
       <h2>Storage readings</h2>
       <p class="note">Used and quota come from <code>navigator.storage.estimate()</code>. Quota is an estimate, not a filled-disk measurement. This page does not request persistence and does not fill storage.</p>
@@ -29,6 +43,20 @@
         </thead>
         <tbody id="storageRows">
           <tr><td colspan="3">No reading yet.</td></tr>
+        </tbody>
+      </table>
+      <h2>Remaining caches</h2>
+      <p class="note">Cache names, file counts, and response body bytes from this browser. Those body bytes are not physical storage. Origin usage is an estimate from <code>navigator.storage.estimate()</code> and can include other caches. Physical disk size is not measured. These readings stay observational. A small usage change is not the pack footprint. Detailed cache-byte listing runs after Ready, on a later launch, or when requested.</p>
+      <p id="cacheCompare" class="note">Response body bytes appear after Ready, on demand, or on a later launch.</p>
+      <div class="actions">
+        <button id="readCaches" type="button">Read cache bytes</button>
+      </div>
+      <table>
+        <thead>
+          <tr><th>Cache</th><th>Files</th><th>Response body bytes</th></tr>
+        </thead>
+        <tbody id="cacheRows">
+          <tr><td colspan="3">No caches listed yet.</td></tr>
         </tbody>
       </table>
     </section>

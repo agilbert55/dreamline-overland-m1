@@ -2,9 +2,10 @@ import * as maplibregl from "./vendor/maplibre-gl.mjs";
 import { PositionEngine, formatAge } from "./js/position.js";
 import { ReplaySource, TRACES } from "./js/replay.js";
 import { TruckSource } from "./js/sources.js";
-import { boundsFromMap, coverMask, fieldCoverage, viewportCoverage } from "./js/coverage.js";
+import { boundsFromMap, coverBanner, coverMask, fieldCoverage, viewportCoverage } from "./js/coverage.js";
 import { openStoredPack } from "./js/pack.js";
 import { buildStyle } from "./js/style.js";
+import { BUILD_ID } from "./js/build.js";
 
 maplibregl.setWorkerUrl(new URL("./vendor/maplibre-gl-worker.mjs", import.meta.url).href);
 
@@ -22,6 +23,7 @@ const truck = new TruckSource(engine, {
   canReceive: () => !ui.simulated,
   onError: (msg) => {
     if (ui.simulated) return;
+    ui.activeError = msg;
     $("sourceNote").textContent = msg;
     $("statusLine").textContent = msg + ". Waiting for a current fix.";
   },
@@ -43,6 +45,7 @@ const ui = {
   painting: false,
   mapReady: false,
   sourcesStarted: false,
+  activeError: null,
 };
 
 window.__m21 = {
@@ -61,25 +64,70 @@ window.__m21 = {
     sub: $("instructionSub").textContent,
     title: $("instructionTitle").textContent,
     bannerHidden: $("coverBanner").hidden,
+    banner: $("coverBanner").textContent,
+    diagnostic: $("posDiag").textContent,
     marker: document.querySelector(".marker") ? document.querySelector(".marker").innerHTML : null,
     followAllowed: ui.lastSnap.followAllowed,
     mode: $("modeLabel").textContent,
   }),
 };
 
+function packStatusText() {
+  if (!ui.pack) return "Stored pack verified.";
+  return "Stored pack verified. " + ui.pack.counts.files + " files.";
+}
+
+function truckSourceText() {
+  return "Truck location. Confidence uses accepted fixes, not callbacks.";
+}
+
+function clearActiveError() {
+  if (!ui.activeError) return;
+  ui.activeError = null;
+  if (ui.simulated) {
+    const trace = $("trace").value;
+    $("sourceNote").textContent = "Simulated replay: " + (TRACES[trace]?.label || trace || "replay");
+  } else {
+    $("sourceNote").textContent = truckSourceText();
+  }
+  if (ui.pack) $("statusLine").textContent = packStatusText();
+}
+
 function onPosition(snap, meta) {
   if (meta?.simulated && !ui.simulated) return;
   if (meta && meta.simulated === false && ui.simulated) return;
+  if ((snap?.counts?.received || 0) > 0) clearActiveError();
   ui.lastSnap = snap;
   paint();
 }
 
+function currentView() {
+  if (!ui.map || !ui.pack) return "unknown";
+  return viewportCoverage(boundsFromMap(ui.map), ui.pack.bounds);
+}
+
 function currentCoverage() {
   if (!ui.map || !ui.pack) return "unknown";
-  const view = viewportCoverage(boundsFromMap(ui.map), ui.pack.bounds);
+  const view = currentView();
   const pair = ui.lastSnap.pair;
   if (!pair) return view;
   return fieldCoverage(view, pair[0], pair[1], ui.pack.bounds);
+}
+
+function formatDiagnostic(snap) {
+  const acq = Number.isFinite(snap.acquisitionMs) ? (snap.acquisitionMs / 1000).toFixed(1) + " s" : "—";
+  const latest = snap.lastRejectReason && snap.lastRejectReason !== "none" ? snap.lastRejectReason : "—";
+  const counts = snap.counts || {};
+  return [
+    "Build " + BUILD_ID,
+    "Acquisition " + acq,
+    "received " + (counts.received || 0),
+    "accepted " + (counts.accepted || 0),
+    "stale " + (counts.staleIncoming || 0),
+    "repeated " + (counts.repeated || 0),
+    "rejected " + (counts.rejected || 0),
+    "latest " + latest,
+  ].join(" · ");
 }
 
 function visibleRoads() {
@@ -174,9 +222,18 @@ function paint() {
     ui.lastSnap = snap;
     ui.road = nearestRoad();
     const cover = currentCoverage();
-    const outside = cover === "outside" || cover === "partial";
-    $("coverBanner").hidden = !outside;
-    $("coverBanner").textContent = "Outside saved map";
+    const pair = snap.pair;
+    const banner = ui.map && ui.pack
+      ? coverBanner({
+        view: currentView(),
+        lng: pair ? pair[0] : NaN,
+        lat: pair ? pair[1] : NaN,
+        packBounds: ui.pack.bounds,
+      })
+      : { show: false, text: "" };
+    $("coverBanner").hidden = !banner.show;
+    $("coverBanner").textContent = banner.text;
+    $("posDiag").textContent = formatDiagnostic(snap);
     $("sim").hidden = !ui.simulated;
     $("confidenceLabel").textContent = snap.label;
     $("confidenceAge").textContent = formatAge(snap.ageMs);
@@ -304,11 +361,13 @@ function bind() {
 function selectReplay(id) {
   truck.stop();
   ui.simulated = true;
+  ui.activeError = null;
   engine.reset();
   ui.followStarted = false;
   ui.lastCamera = "";
   if (ui.mapReady) replay.start(id);
   $("sourceNote").textContent = "Simulated replay: " + (TRACES[id]?.label || id);
+  if (ui.pack) $("statusLine").textContent = packStatusText();
   $("sim").hidden = false;
   paint();
 }
@@ -316,13 +375,15 @@ function selectReplay(id) {
 function selectTruck() {
   replay.stop();
   ui.simulated = false;
+  ui.activeError = null;
   engine.reset();
   engine.setClock(() => ({ wall: Date.now(), mono: performance.now() }));
   ui.followStarted = false;
   ui.lastCamera = "";
   if (ui.mapReady || ui.sourcesStarted) truck.start();
   $("sim").hidden = true;
-  $("sourceNote").textContent = "Truck location. Confidence uses accepted fixes, not callbacks.";
+  $("sourceNote").textContent = truckSourceText();
+  if (ui.pack) $("statusLine").textContent = packStatusText();
   paint();
 }
 
@@ -331,7 +392,7 @@ function startSelectedSource() {
   if (!ui.simulated) {
     truck.start();
     if (!$("sourceNote").textContent) {
-      $("sourceNote").textContent = "Truck location. Confidence uses accepted fixes, not callbacks.";
+      $("sourceNote").textContent = truckSourceText();
     }
     return;
   }

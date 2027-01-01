@@ -207,6 +207,7 @@ export class ReplaySource {
     this.simReal = this.mono0;
     this.nextWaitMs = trace.steps[0]?.waitMs || 0;
     this.engine.setClock(() => this.nowClocks());
+    this.engine.beginAcquisition(wall0, this.mono0);
     let i = 0;
     let wall = wall0;
     const step = () => {
