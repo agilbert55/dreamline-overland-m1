@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:,">
+<title>Dreamline Overland M1.5</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--muted:#b2c7c9;--gold:#ffce7d;--teal:#73ead0;--red:#ff8f80;--edge:#355054}
+body{background:#0a171a;color:#f2f7f5;margin:0;font:15px/1.3 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{margin:auto;max-width:1160px;padding:8px 12px 10px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-bottom:6px;border-bottom:1px solid var(--edge)}
+header,h2,.kicker{font-size:12px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:var(--muted)}
+.brand{color:var(--teal)}
+h1{font-size:22px;line-height:1.15;margin:8px 0 2px}
+h2{margin:0 0 6px;color:var(--teal)}
+p{margin:3px 0;color:var(--muted)}
+.top,.pickers{display:grid;gap:8px;margin:8px 0}
+.top{grid-template-columns:1.15fr .9fr .95fr}
+.pickers{grid-template-columns:1fr 1fr}
+.box{padding:8px 10px;border:1px solid var(--edge);border-radius:12px;background:#112428;min-width:0}
+dl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:0;font-size:14px}
+dt{color:var(--muted)}
+dd{margin:0;text-align:right;overflow-wrap:anywhere}
+.ua{text-align:left;font-size:12px;line-height:1.25}
+label.field{display:flex;flex-direction:column;gap:3px;margin-bottom:6px;color:var(--muted);font-size:12px;font-weight:700}
+input[type=text]{min-height:40px;border-radius:8px;border:1px solid var(--edge);background:#0a171a;color:#f2f7f5;padding:6px 8px;font:inherit}
+input[type=file]{width:100%;min-height:44px;color:#eefbf8;font:inherit}
+button,a.btn{display:inline-flex;align-items:center;justify-content:center;border-radius:8px;border:1px solid var(--edge);background:#173236;color:#eefbf8;min-height:44px;padding:6px 12px;font:inherit;font-weight:700;cursor:pointer;text-decoration:none}
+.primary{background:var(--teal);color:#082322;border-color:var(--teal)}
+button:disabled{opacity:.5;cursor:not-allowed}
+.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0}
+.status{margin-top:6px;font-size:13px;color:#eaf4f2}
+.pass{color:var(--teal)}.warn,.inconclusive{color:var(--gold)}.fail{color:var(--red)}.idle{color:var(--muted)}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;overflow-wrap:anywhere}
+footer{border-top:1px solid var(--edge);margin-top:8px;padding-top:6px;color:var(--muted);font-size:12px}
+@media(max-width:980px){.top,.pickers{grid-template-columns:1fr}}
+</style>
+<main>
+<header><span class="brand">Dreamline Overland</span><span>M1.5 &nbsp;/&nbsp; File access</span></header>
+<h1>Can this browser read a chosen file?</h1>
+<p>Read-only parked check. Type the Tesla software version from the vehicle screen. No upload, no persistence request, no M1 or M2.1 writes.</p>
+
+<div class="top">
+<section class="box">
+<h2>Environment</h2>
+<label class="field">Tesla software version, from the vehicle screen
+<input id="teslaVersion" type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="Example: 2026.44.25.16">
+</label>
+<dl id="env"></dl>
+</section>
+<section class="box">
+<h2>API presence</h2>
+<dl id="apis"></dl>
+<p>Presence is not proof the picker works. Directory picker and WebUSB are listed only.</p>
+</section>
+<section class="box">
+<h2>Local read</h2>
+<p>Chosen files stay in this browser. Sample: <a href="./dreamline-m1-5-sample.txt" download="dreamline-m1-5-sample.txt">dreamline-m1-5-sample.txt</a>, 255 bytes.</p>
+<p class="mono" id="sampleHash">SHA-256 dd9b9b9035ae65e820797b06bb2d9d5d9fdecb603b693e0650381bdf90c1e226</p>
+<dl id="readRows"></dl>
+<div class="actions">
+<button id="sliceBtn" type="button" disabled>Read known byte range</button>
+</div>
+<p class="status idle" id="sliceStatus">Optional. Sample bytes 224–240 should be M15-RANGE-CHECK plus a newline.</p>
+</section>
+</div>
+
+<section class="box">
+<h2>File pickers</h2>
+<p>Use one control at a time. Cancel is not a failure. An unclassified return stays inconclusive.</p>
+<div class="pickers">
+<div class="box">
+<div class="kicker">HTML file input</div>
+<div class="actions"><input id="htmlPicker" type="file"></div>
+<p class="status idle" id="htmlStatus">Not tried.</p>
+<dl id="htmlRows"></dl>
+</div>
+<div class="box">
+<div class="kicker">showOpenFilePicker</div>
+<div class="actions"><button class="primary" id="fsaPicker" type="button">Choose with showOpenFilePicker</button></div>
+<p class="status idle" id="fsaStatus">Not tried.</p>
+<dl id="fsaRows"></dl>
+</div>
+</div>
+</section>
+
+<footer>Parked use only. Do not clear browser data. Do not request persistence. Do not use a private route file. If a picker is missing, stop. Do not switch to the Pi. Reserved unused M1.5 names: dreamline-m1-5-diagnostic, dreamline-m1-5-cache.</footer>
+</main>
+<script>
+"use strict";
+const SAMPLE = {
+  name: "dreamline-m1-5-sample.txt",
+  size: 255,
+  sha256: "dd9b9b9035ae65e820797b06bb2d9d5d9fdecb603b693e0650381bdf90c1e226",
+  rangeStart: 224,
+  rangeEnd: 240,
+  rangeText: "M15-RANGE-CHECK\n"
+};
+const $ = id => document.getElementById(id);
+const hex = buf => Array.from(new Uint8Array(buf), v => v.toString(16).padStart(2, "0")).join("");
+function kind(value){
+  if(value === "pass" || value === "present" || value === "yes" || value === "selected" || value === "matched") return "pass";
+  if(value === "fail" || value === "error" || value === "mismatch") return "fail";
+  if(value === "unavailable" || value === "cancelled" || value === "permission" || value === "inconclusive") return "warn";
+  return "";
+}
+function fill(dl, rows){
+  dl.replaceChildren();
+  for(const [label, value, cls] of rows){
+    const dt = document.createElement("dt");
+    const dd = document.createElement("dd");
+    dt.textContent = label;
+    dd.textContent = value;
+    if(cls) dd.className = cls;
+    dl.append(dt, dd);
+  }
+}
+function parseChromium(ua){
+  const tokens = [
+    ["HeadlessChrome/", /(?:^|[^A-Za-z])HeadlessChrome\/(\d+(?:\.\d+)*)/],
+    ["Chrome/", /(?:^|[^A-Za-z])Chrome\/(\d+(?:\.\d+)*)/],
+    ["Chromium/", /(?:^|[^A-Za-z])Chromium\/(\d+(?:\.\d+)*)/],
+    ["CriOS/", /(?:^|[^A-Za-z])CriOS\/(\d+(?:\.\d+)*)/]
+  ];
+  for(const [label, re] of tokens){
+    const match = ua.match(re);
+    if(match) return match[1] + " (parsed from " + label + " in the user agent)";
+  }
+  return "not found in user agent";
+}
+function present(ok){ return ok ? "present" : "absent"; }
+function storageAPI(){
+  try { return navigator.storage || null; } catch { return null; }
+}
+async function storageCall(name){
+  const api = storageAPI();
+  if(typeof api?.[name] !== "function") return { state: "unavailable" };
+  try {
+    const value = await api[name]();
+    return { state: "ok", value };
+  } catch (err) {
+    return { state: "error", error: String(err && err.name ? err.name : err) };
+  }
+}
+function formatMiB(n){
+  return Number.isFinite(n) && n >= 0 ? (n / 1048576).toFixed(1) + " MiB" : "unknown";
+}
+function formatDpr(n){
+  return Number.isFinite(n) ? n.toFixed(2).replace(/\.00$/, "").replace(/0$/, "") : String(n);
+}
+async function refreshEnvironment(){
+  const ua = navigator.userAgent || "";
+  const tesla = $("teslaVersion").value.trim() || "not typed yet";
+  const [persisted, estimate] = await Promise.all([storageCall("persisted"), storageCall("estimate")]);
+  let persistedText = "unavailable";
+  if(persisted.state === "ok") persistedText = persisted.value === true ? "true" : persisted.value === false ? "false" : "unknown";
+  if(persisted.state === "error") persistedText = "error: " + persisted.error;
+  let estimateText = "unavailable";
+  if(estimate.state === "ok" && estimate.value){
+    estimateText = formatMiB(estimate.value.usage) + " used / " + formatMiB(estimate.value.quota) + " quota (estimate only)";
+  } else if(estimate.state === "error"){
+    estimateText = "error: " + estimate.error;
+  }
+  fill($("env"), [
+    ["Tesla software", tesla],
+    ["User agent", ua || "unavailable", "ua"],
+    ["Chromium", parseChromium(ua)],
+    ["Secure context", String(!!window.isSecureContext), window.isSecureContext ? "pass" : "fail"],
+    ["Viewport", innerWidth + "×" + innerHeight + " at " + formatDpr(devicePixelRatio) + "×"],
+    ["Storage estimate", estimateText],
+    ["Storage persisted", persistedText + " (observational only)"]
+  ]);
+}
+function refreshApis(){
+  fill($("apis"), [
+    ["File", present(typeof File === "function"), kind(present(typeof File === "function"))],
+    ["Blob", present(typeof Blob === "function"), kind(present(typeof Blob === "function"))],
+    ["FileReader", present(typeof FileReader === "function"), kind(present(typeof FileReader === "function"))],
+    ["Blob.slice", present(typeof Blob !== "undefined" && typeof Blob.prototype.slice === "function"), kind(present(typeof Blob !== "undefined" && typeof Blob.prototype.slice === "function"))],
+    ["input.files", present("files" in document.createElement("input")), kind(present("files" in document.createElement("input")))],
+    ["showOpenFilePicker", present(typeof showOpenFilePicker === "function"), kind(present(typeof showOpenFilePicker === "function"))],
+    ["showDirectoryPicker", present(typeof showDirectoryPicker === "function") + ", not called"],
+    ["navigator.usb", present(!!navigator.usb) + ", not requested"],
+    ["storage.estimate", present(typeof storageAPI()?.estimate === "function")],
+    ["storage.persisted", present(typeof storageAPI()?.persisted === "function")],
+    ["storage.persist", present(typeof storageAPI()?.persist === "function") + ", not requested"]
+  ]);
+}
+const pickerState = {
+  html: { presence: "unchecked", operational: "not tried", cancellation: "none", permission: "none", selection: "none" },
+  fsa: { presence: "unchecked", operational: "not tried", cancellation: "none", permission: "none", selection: "none" }
+};
+let currentFile = null;
+let currentSource = "";
+function paintPicker(which){
+  const s = pickerState[which];
+  fill($(which + "Rows"), [
+    ["API presence", s.presence, kind(s.presence)],
+    ["Operational", s.operational, kind(s.operational === "dialog used" ? "pass" : s.operational)],
+    ["Cancellation", s.cancellation, kind(s.cancellation === "none" ? "" : "cancelled")],
+    ["Permission error", s.permission, kind(s.permission === "none" ? "" : "permission")],
+    ["Successful selection", s.selection, kind(s.selection === "none" ? "" : s.selection)]
+  ]);
+}
+function setStatus(id, text, cls){
+  const el = $(id);
+  el.textContent = text;
+  el.className = "status " + (cls || "idle");
+}
+function classifyError(err){
+  const name = err && err.name ? err.name : "";
+  if(name === "AbortError") return "cancelled";
+  if(name === "NotAllowedError" || name === "SecurityError") return "permission";
+  return "error";
+}
+async function sha256(buf){
+  if(!crypto?.subtle?.digest) return null;
+  return hex(await crypto.subtle.digest("SHA-256", buf));
+}
+function prefixText(buf){
+  const bytes = new Uint8Array(buf).subarray(0, 48);
+  let text = "";
+  for(const b of bytes) text += (b >= 32 && b < 127) ? String.fromCharCode(b) : ".";
+  return text;
+}
+async function readSelected(file, source){
+  currentFile = file;
+  currentSource = source;
+  $("sliceBtn").disabled = true;
+  fill($("readRows"), [
+    ["Source control", source],
+    ["File name", file.name || "(no name)"],
+    ["Byte size", String(file.size)],
+    ["Local read", "reading…"]
+  ]);
+  try {
+    if(typeof file.arrayBuffer !== "function") throw Error("arrayBuffer unavailable");
+    const buf = await file.arrayBuffer();
+    const digest = await sha256(buf);
+    const sampleName = file.name === SAMPLE.name;
+    const sampleMatch = sampleName && file.size === SAMPLE.size && digest === SAMPLE.sha256;
+    fill($("readRows"), [
+      ["Source control", source],
+      ["File name", file.name || "(no name)"],
+      ["Byte size", String(file.size) + " · read " + buf.byteLength],
+      ["SHA-256", digest || "unavailable", "mono"],
+      ["First bytes", prefixText(buf)],
+      ["Sample match", sampleName ? (sampleMatch ? "matched known sample" : "name matched, contents did not") : "not the known sample", sampleName ? (sampleMatch ? "pass" : "fail") : ""]
+    ]);
+    $("sliceBtn").disabled = typeof file.slice !== "function";
+    $("sliceStatus").textContent = typeof file.slice === "function"
+      ? "File read locally. Optional range check is ready. Nothing was uploaded."
+      : "File read locally. slice() is unavailable on this file.";
+    $("sliceStatus").className = "status pass";
+  } catch (err) {
+    fill($("readRows"), [
+      ["Source control", source],
+      ["File name", file.name || "(no name)"],
+      ["Byte size", String(file.size)],
+      ["Local read", "failed: " + String(err && err.name ? err.name + ": " + err.message : err), "fail"]
+    ]);
+    $("sliceStatus").textContent = "The file was chosen, but the local read failed.";
+    $("sliceStatus").className = "status fail";
+  }
+}
+function markHtmlPresence(){
+  const input = $("htmlPicker");
+  const ok = typeof HTMLInputElement !== "undefined" && "files" in input;
+  pickerState.html.presence = ok ? "present" : "unavailable";
+  if(!ok){
+    pickerState.html.operational = "unavailable";
+    setStatus("htmlStatus", "HTML file input is unavailable.", "warn");
+    input.disabled = true;
+  }
+  paintPicker("html");
+}
+function markFsaPresence(){
+  const ok = typeof showOpenFilePicker === "function";
+  pickerState.fsa.presence = ok ? "present" : "unavailable";
+  if(!ok){
+    pickerState.fsa.operational = "unavailable";
+    setStatus("fsaStatus", "showOpenFilePicker is unavailable. This is not a failed selection.", "warn");
+    $("fsaPicker").disabled = true;
+  } else if(!window.isSecureContext){
+    pickerState.fsa.operational = "blocked without secure context";
+    setStatus("fsaStatus", "showOpenFilePicker needs a secure context. Not treated as a selection failure.", "warn");
+    $("fsaPicker").disabled = true;
+  }
+  paintPicker("fsa");
+}
+
+$("teslaVersion").addEventListener("input", refreshEnvironment);
+addEventListener("resize", refreshEnvironment);
+
+$("htmlPicker").addEventListener("click", () => {
+  pickerState.html.operational = "control tapped";
+  pickerState.html.cancellation = "none";
+  pickerState.html.permission = "none";
+  setStatus("htmlStatus", "HTML file control tapped. Waiting for a file, cancel, or an inconclusive return.", "idle");
+  paintPicker("html");
+});
+$("htmlPicker").addEventListener("cancel", () => {
+  pickerState.html.operational = "dialog used";
+  pickerState.html.cancellation = "cancelled";
+  pickerState.html.selection = "none";
+  setStatus("htmlStatus", "HTML picker cancelled. Cancellation is not a failure.", "warn");
+  paintPicker("html");
+});
+$("htmlPicker").addEventListener("change", async () => {
+  const file = $("htmlPicker").files && $("htmlPicker").files[0];
+  if(!file){
+    pickerState.html.operational = "returned with no file";
+    pickerState.html.selection = "none";
+    pickerState.html.cancellation = $("htmlPicker").files ? "inconclusive empty list" : "inconclusive";
+    setStatus("htmlStatus", "HTML picker returned with no file. Recorded as inconclusive, not failure.", "warn");
+    paintPicker("html");
+    return;
+  }
+  pickerState.html.operational = "dialog used";
+  pickerState.html.cancellation = "none";
+  pickerState.html.selection = "selected";
+  setStatus("htmlStatus", "HTML picker selected a file.", "pass");
+  paintPicker("html");
+  await readSelected(file, "HTML file input");
+});
+
+$("fsaPicker").addEventListener("click", async () => {
+  pickerState.fsa.operational = "control tapped";
+  pickerState.fsa.cancellation = "none";
+  pickerState.fsa.permission = "none";
+  setStatus("fsaStatus", "showOpenFilePicker called from a tap.", "idle");
+  paintPicker("fsa");
+  if(typeof showOpenFilePicker !== "function"){
+    pickerState.fsa.presence = "unavailable";
+    pickerState.fsa.operational = "unavailable";
+    setStatus("fsaStatus", "showOpenFilePicker is unavailable.", "warn");
+    paintPicker("fsa");
+    return;
+  }
+  try {
+    const handles = await showOpenFilePicker({ multiple: false });
+    if(!handles || !handles[0] || typeof handles[0].getFile !== "function"){
+      pickerState.fsa.operational = "inconclusive";
+      pickerState.fsa.selection = "inconclusive";
+      setStatus("fsaStatus", "showOpenFilePicker returned no usable handle. Inconclusive, not failure.", "warn");
+      paintPicker("fsa");
+      return;
+    }
+    const file = await handles[0].getFile();
+    pickerState.fsa.operational = "dialog used";
+    pickerState.fsa.selection = "selected";
+    setStatus("fsaStatus", "showOpenFilePicker selected a file.", "pass");
+    paintPicker("fsa");
+    await readSelected(file, "showOpenFilePicker");
+  } catch (err) {
+    const kindName = classifyError(err);
+    if(kindName === "cancelled"){
+      pickerState.fsa.operational = "dialog used";
+      pickerState.fsa.cancellation = "cancelled";
+      pickerState.fsa.selection = "none";
+      setStatus("fsaStatus", "showOpenFilePicker cancelled. Cancellation is not a failure.", "warn");
+    } else if(kindName === "permission"){
+      pickerState.fsa.operational = "blocked";
+      pickerState.fsa.permission = (err && err.name) || "permission";
+      pickerState.fsa.selection = "none";
+      setStatus("fsaStatus", "showOpenFilePicker permission or security error: " + pickerState.fsa.permission, "warn");
+    } else {
+      pickerState.fsa.operational = "error";
+      setStatus("fsaStatus", "showOpenFilePicker error: " + String(err && err.name ? err.name + ": " + err.message : err), "fail");
+    }
+    paintPicker("fsa");
+  }
+});
+
+$("sliceBtn").addEventListener("click", async () => {
+  if(!currentFile){
+    $("sliceStatus").textContent = "Choose a file before the range check.";
+    $("sliceStatus").className = "status warn";
+    return;
+  }
+  if(typeof currentFile.slice !== "function"){
+    $("sliceStatus").textContent = "slice() is unavailable. Recorded as unavailable, not a picker failure.";
+    $("sliceStatus").className = "status warn";
+    return;
+  }
+  try {
+    const start = currentFile.name === SAMPLE.name ? SAMPLE.rangeStart : 0;
+    const end = currentFile.name === SAMPLE.name ? SAMPLE.rangeEnd : Math.min(16, currentFile.size);
+    const buf = await currentFile.slice(start, end).arrayBuffer();
+    const text = new TextDecoder().decode(buf);
+    if(currentFile.name === SAMPLE.name){
+      const matched = text === SAMPLE.rangeText && buf.byteLength === (SAMPLE.rangeEnd - SAMPLE.rangeStart);
+      $("sliceStatus").textContent = matched
+        ? "Range 224–240 matched M15-RANGE-CHECK. Source: " + currentSource + "."
+        : "Range 224–240 did not match the known sample. Read " + buf.byteLength + " bytes.";
+      $("sliceStatus").className = "status " + (matched ? "pass" : "fail");
+    } else {
+      $("sliceStatus").textContent = "Sliced bytes " + start + "–" + end + " from " + currentSource + ": " + prefixText(buf);
+      $("sliceStatus").className = "status pass";
+    }
+  } catch (err) {
+    $("sliceStatus").textContent = "Range read failed: " + String(err && err.name ? err.name + ": " + err.message : err);
+    $("sliceStatus").className = "status fail";
+  }
+});
+
+fill($("readRows"), [
+  ["Source control", "none yet"],
+  ["File name", "none"],
+  ["Byte size", "none"],
+  ["Local read", "waiting for a chosen file"]
+]);
+markHtmlPresence();
+markFsaPresence();
+refreshApis();
+refreshEnvironment();
+</script>
+</html>
